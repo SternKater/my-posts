@@ -1,0 +1,33 @@
+# bin
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/bin/
+/dist/
+/build/
+
+# test
+*.test
+*.out
+coverage.txt
+
+# workspaces
+go.work
+go.work.sum
+
+# env
+.env
+.env.*
+
+# IDE settings
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# system scum
+.DS_Store
+Thumbs.db
