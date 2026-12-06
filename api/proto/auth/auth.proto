@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package auth;
+
+// Path to generated code
+option go_package = "my-post/pkg/auth;auth";
+
+message SignInRequest {
+  string user_name            = 1;
+  string user_password        = 2;
+  string user_identify_string = 3;
+}
+
+message SignInResponse {
+  string refresh_token  = 1;
+  string access_token   = 2;
+}
+
+message SignOutRequest {
+  string user_identify = 1;
+}
+
+message SignOutResponse {}
+
+message SignUpRequest {
+  string user_name = 1;
+  string user_password = 2;
+  string user_identify_string = 3;
+}
+
+message SignUpResponse {
+  string refresh_token  = 1;
+  string access_token   = 2;
+}
+
+message AuthRefreshRequest {
+  string refresh_token = 1;
+  string user_identify_string = 2;
+}
+
+message AuthRefreshResponse {
+  string refresh_token  = 1;
+  string access_token   = 2;
+}
+
+service AuthService {
+  rpc SignIn (SignInRequest) returns (SignInResponse);
+  rpc SignUp (SignUpRequest) returns (SignUpResponse);
+  rpc SignOut (SignOutRequest) returns (SignOutResponse);
+  rpc AuthRefresh (AuthRefreshRequest) returns (AuthRefreshResponse);
+}
