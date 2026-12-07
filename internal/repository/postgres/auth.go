@@ -51,7 +51,10 @@ func (r *AuthRepository) CreateUser(
 		return nil, domain.ErrInternal
 	}
 
-	return mockAuthentication(userID, userName), nil
+	return &domain.Auth{
+		ID:   userID,
+		Name: userName,
+	}, nil
 }
 
 func (r *AuthRepository) LoginUser(
@@ -99,7 +102,10 @@ func (r *AuthRepository) LoginUser(
 		return nil, domain.ErrInternal
 	}
 
-	return mockAuthentication(userID, userName), nil
+	return &domain.Auth{
+		ID:   userID,
+		Name: userName,
+	}, nil
 }
 
 func (r *AuthRepository) LogoutUser(
@@ -115,13 +121,4 @@ func (r *AuthRepository) NewTokenUser(
 	refreshToken, userIdentify string,
 ) (*domain.Auth, error) {
 	return nil, domain.ErrInvalidRefreshToken
-}
-
-func mockAuthentication(userID int64, login string) *domain.Auth {
-	return &domain.Auth{
-		ID:           userID,
-		Name:         login,
-		AccessToken:  "mock_access_token",
-		RefreshToken: "mock_refresh_token",
-	}
 }
