@@ -2,12 +2,17 @@ package tokens
 
 import (
 	"context"
+	"errors"
 	"my-post/internal/domain"
 	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/grpc/metadata"
+)
+
+var ErrJWTSecretRequired = errors.New(
+	"JWT_SECRET environment variable is required and cannot be empty",
 )
 
 type TokenManager struct {

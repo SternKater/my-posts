@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"my-post/internal/domain"
+	"my-post/internal/tokens"
 	"my-post/pkg/auth"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -32,12 +33,12 @@ type UnaryTokenInterceptor struct {
 	secret         []byte
 }
 
-func NewUnaryTokenInterceptor(db *redis.Client, extractor jwtExtractor) *UnaryTokenInterceptor {
+func NewUnaryTokenInterceptor(db *redis.Client, extractor jwtExtractor) (*UnaryTokenInterceptor, error) {
 	secret := os.Getenv("JWT_SECRET")
-	if secret == "" {
-		secret = "jwt-secret"
+	if strings.TrimSpace(string(secret)) == "" {
+		return nil, tokens.ErrJWTSecretRequired
 	}
-	return &UnaryTokenInterceptor{rdb: db, tokenExtractor: extractor, secret: []byte(secret)}
+	return &UnaryTokenInterceptor{rdb: db, tokenExtractor: extractor, secret: []byte(secret)}, nil
 }
 
 func (u *UnaryTokenInterceptor) UnaryServerInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {

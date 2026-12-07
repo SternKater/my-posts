@@ -53,7 +53,10 @@ func main() {
 	}
 
 	tkMgr := tokens.NewTokenManager([]byte(jwtSecret))
-	tokenInterceptor := interceptors.NewUnaryTokenInterceptor(rdb, tkMgr)
+	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, tkMgr)
+	if err != nil {
+		log.Fatalf("[SERVER]: Failed to create UnaryTokenInterceptor")
+	}
 
 	grpcServer := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
