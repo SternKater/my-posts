@@ -7,6 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"crypto/rand"
+	"encoding/base64"
+
 	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/grpc/metadata"
 )
@@ -58,4 +61,13 @@ func (t *TokenManager) ExtractAuthToken(ctx context.Context) (string, error) {
 	}
 
 	return parts[1], nil
+}
+
+func (t *TokenManager) GenerateRefreshToken() string {
+	var value [32]byte
+	rand.Read(value[:])
+
+	return base64.RawURLEncoding.EncodeToString(
+		value[:],
+	)
 }
