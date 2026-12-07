@@ -1,5 +1,5 @@
 # --- Config vars ---
-DB_URL=postgres://user:password@localhost:5433/carsharing_db?sslmode=disable
+DB_URL=postgres://user:password@localhost:5433/my-post-db?sslmode=disable
 MIGRATIONS_DIR=scripts/migrations
 COMPOSE_FILE=deployments/docker-compose.yaml
 PROTO_DIR=api/proto
