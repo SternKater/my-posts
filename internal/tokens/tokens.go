@@ -4,7 +4,9 @@ import (
 	"context"
 	"my-post/internal/domain"
 	"strings"
+	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/grpc/metadata"
 )
 
@@ -14,6 +16,19 @@ type TokenManager struct {
 
 func NewTokenManager(secret []byte) *TokenManager {
 	return &TokenManager{jwtSecret: secret}
+}
+
+func (t *TokenManager) JWTByUserID(id int64) (string, error) {
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256,
+		jwt.MapClaims{"user_id": id,
+			"exp": time.Now().Add(time.Minute * 15).Unix()},
+	)
+	jwtToken, err := token.SignedString(t.jwtSecret)
+	if err != nil {
+		return "", domain.ErrInternal
+	}
+
+	return jwtToken, err
 }
 
 func (t *TokenManager) ExtractAuthToken(ctx context.Context) (string, error) {

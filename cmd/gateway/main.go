@@ -66,7 +66,7 @@ func main() {
 	// DB routine
 	postgresConnStr := os.Getenv("POSTGRES_CONN_STR")
 	if postgresConnStr == "" {
-		postgresConnStr = "postgres://user:password@localhost:5433/carsharing_db"
+		postgresConnStr = "postgres://user:password@localhost:5433/my-post-db"
 	}
 	postgresPool, err := pgxpool.New(ctx, postgresConnStr)
 	if err != nil {

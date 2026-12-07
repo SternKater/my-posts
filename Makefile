@@ -25,7 +25,7 @@ gen-proto:
 
 # start all services
 docker-up:
-	docker-compose -f $(COMPOSE_FILE) --project-directory . up -d
+	docker compose -f deployments/docker-compose.yaml --project-directory . up -d
 
 # down DB
 docker-down:
