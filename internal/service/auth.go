@@ -2,15 +2,19 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"my-post/internal/domain"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
+const refreshTokenTTL = 30 * 24 * time.Hour
+
 type AuthRepositoryInterface interface {
 	CreateUser(ctx context.Context, login, password, userIdentify string) (*domain.Auth, error)
 	LoginUser(ctx context.Context, login, password, userIdentify string) (*domain.Auth, error)
+	SaveRefreshToken(ctx context.Context, token domain.AuthRefreshToken) error
 	LogoutUser(ctx context.Context, userId int64, userIdentify string) error
 	NewTokenUser(ctx context.Context, refreshToken, userIdentify string) (*domain.Auth, error)
 }
@@ -44,14 +48,55 @@ func (a *AuthService) CreateUser(
 		return nil, domain.ErrInternal
 	}
 
-	return a.repo.CreateUser(ctx, login, string(passwordHash), userIdentify)
+	user, err := a.repo.CreateUser(ctx, login, string(passwordHash), userIdentify)
+	if err != nil {
+		return nil, err
+	}
+
+	return a.createTokens(ctx, user, userIdentify)
 }
 
 func (a *AuthService) LoginUser(
 	ctx context.Context,
 	login, password, userIdentify string,
 ) (*domain.Auth, error) {
-	return a.repo.LoginUser(ctx, login, password, userIdentify)
+	user, err := a.repo.LoginUser(ctx, login, password, userIdentify)
+	if err != nil {
+		return nil, err
+	}
+
+	return a.createTokens(ctx, user, userIdentify)
+}
+
+func (a *AuthService) createTokens(
+	ctx context.Context,
+	user *domain.Auth,
+	userIdentify string,
+) (*domain.Auth, error) {
+	accessToken, err := a.tkMgr.JWTByUserID(user.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	refreshToken := a.tkMgr.GenerateRefreshToken()
+
+	err = a.repo.SaveRefreshToken(
+		ctx,
+		domain.AuthRefreshToken{
+			UserID:             user.ID,
+			TokenValue:         refreshToken,
+			UserIdentifyString: userIdentify,
+			ExpiresAt:          time.Now().Add(refreshTokenTTL),
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	user.AccessToken = accessToken
+	user.RefreshToken = refreshToken
+
+	return user, nil
 }
 
 func (a *AuthService) LogoutUser(

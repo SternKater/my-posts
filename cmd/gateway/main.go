@@ -48,15 +48,11 @@ func main() {
 	}
 	// JWT-token check
 	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		log.Fatal(tokens.ErrJWTSecretRequired)
-		jwtSecret = "jwt-secret"
-	}
-
 	tkMgr := tokens.NewTokenManager([]byte(jwtSecret))
 	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, tkMgr)
+
 	if err != nil {
-		log.Fatalf("[SERVER]: Failed to create UnaryTokenInterceptor")
+		log.Fatal(err)
 	}
 
 	grpcServer := grpc.NewServer(

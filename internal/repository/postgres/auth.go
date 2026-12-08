@@ -122,3 +122,40 @@ func (r *AuthRepository) NewTokenUser(
 ) (*domain.Auth, error) {
 	return nil, domain.ErrInvalidRefreshToken
 }
+
+func (r *AuthRepository) SaveRefreshToken(
+	ctx context.Context,
+	token domain.AuthRefreshToken,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	const query = `
+		INSERT INTO refresh_tokens (
+			user_id,
+			token_value,
+			expires_at,
+			user_identify_string
+		)
+		VALUES ($1, $2, $3, $4)
+	`
+
+	_, err := r.pool.Exec(
+		ctx,
+		query,
+		token.UserID,
+		token.TokenValue,
+		token.ExpiresAt,
+		token.UserIdentifyString,
+	)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+
+		return domain.ErrInternal
+	}
+
+	return nil
+}
