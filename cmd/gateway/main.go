@@ -49,6 +49,7 @@ func main() {
 	// JWT-token check
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
+		log.Fatal(tokens.ErrJWTSecretRequired)
 		jwtSecret = "jwt-secret"
 	}
 
@@ -83,7 +84,7 @@ func main() {
 	// handler
 	// repository in service
 	authRepository := postgres.NewAuthRepository(postgresPool)
-	authService := service.NewAuthService(authRepository, nil)
+	authService := service.NewAuthService(authRepository, tkMgr)
 	authHandler := handler.NewAuthHandler(authService)
 
 	auth.RegisterAuthServiceServer(grpcServer, authHandler)
