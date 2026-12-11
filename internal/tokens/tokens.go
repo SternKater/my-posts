@@ -2,10 +2,20 @@ package tokens
 
 import (
 	"context"
+	"errors"
 	"my-post/internal/domain"
 	"strings"
+	"time"
 
+	"crypto/rand"
+	"encoding/base64"
+
+	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/grpc/metadata"
+)
+
+var ErrJWTSecretRequired = errors.New(
+	"JWT_SECRET environment variable is required and cannot be empty",
 )
 
 type TokenManager struct {
@@ -14,6 +24,19 @@ type TokenManager struct {
 
 func NewTokenManager(secret []byte) *TokenManager {
 	return &TokenManager{jwtSecret: secret}
+}
+
+func (t *TokenManager) JWTByUserID(id int64) (string, error) {
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256,
+		jwt.MapClaims{"user_id": id,
+			"exp": time.Now().Add(time.Minute * 15).Unix()},
+	)
+	jwtToken, err := token.SignedString(t.jwtSecret)
+	if err != nil {
+		return "", domain.ErrInternal
+	}
+
+	return jwtToken, err
 }
 
 func (t *TokenManager) ExtractAuthToken(ctx context.Context) (string, error) {
@@ -38,4 +61,13 @@ func (t *TokenManager) ExtractAuthToken(ctx context.Context) (string, error) {
 	}
 
 	return parts[1], nil
+}
+
+func (t *TokenManager) GenerateRefreshToken() string {
+	var value [32]byte
+	rand.Read(value[:])
+
+	return base64.RawURLEncoding.EncodeToString(
+		value[:],
+	)
 }
