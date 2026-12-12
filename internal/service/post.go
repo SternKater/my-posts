@@ -16,24 +16,26 @@ type PostRepositoryInterface interface {
 
 	GetPost(
 		ctx context.Context,
-		postID int64,
+		postID string,
 	) (*domain.Post, error)
 
 	CreatePost(
 		ctx context.Context,
 		userID int64,
-		title, content string,
+		title, body string,
 	) (*domain.Post, error)
 
 	UpdatePost(
 		ctx context.Context,
-		userID, postID int64,
-		title, content string,
+		userID int64,
+		postID string,
+		title, body string,
 	) (*domain.Post, error)
 
 	DeletePost(
 		ctx context.Context,
-		userID, postID int64,
+		userID int64,
+		postID string,
 	) error
 }
 

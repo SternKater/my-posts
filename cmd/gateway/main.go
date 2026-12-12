@@ -10,7 +10,6 @@ import (
 
 	"my-post/internal/delivery/grpc/handler"
 	"my-post/internal/delivery/grpc/interceptors"
-	"my-post/internal/repository/mock"
 	"my-post/internal/repository/postgres"
 	"my-post/internal/service"
 	"my-post/internal/tokens"
@@ -85,7 +84,7 @@ func main() {
 
 	auth.RegisterAuthServiceServer(grpcServer, authHandler)
 
-	postRepository := mock.NewMockPostRepository()
+	postRepository := postgres.NewPostRepository(postgresPool)
 	postService := service.NewPostService(postRepository)
 	postHandler := handler.NewPostHandler(postService)
 

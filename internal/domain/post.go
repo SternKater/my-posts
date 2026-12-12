@@ -7,6 +7,6 @@ type Post struct {
 	AuthorID  int64
 	Title     string
 	Body      string
-	CreateAt  time.Time
+	CreatedAt time.Time
 	UpdatedAt time.Time
 }
