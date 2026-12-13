@@ -71,14 +71,11 @@ func (s *PostService) ListPosts(
 
 func (s *PostService) GetPost(
 	ctx context.Context,
-	userID, postID int64,
+	userID int64,
+	postID string,
 ) (*domain.Post, error) {
 	if userID <= 0 {
 		return nil, domain.ErrInvalidAccessToken
-	}
-
-	if postID <= 0 {
-		return nil, domain.ErrInvalidPostID
 	}
 
 	return s.repo.GetPost(ctx, postID)
@@ -104,14 +101,14 @@ func (s *PostService) CreatePost(
 
 func (s *PostService) UpdatePost(
 	ctx context.Context,
-	userID, postID int64,
-	title, content string,
+	userID int64,
+	postID, title, content string,
 ) (*domain.Post, error) {
 	if userID <= 0 {
 		return nil, domain.ErrInvalidAccessToken
 	}
 
-	if postID <= 0 {
+	if strings.TrimSpace(postID) == "" {
 		return nil, domain.ErrInvalidPostID
 	}
 
@@ -132,13 +129,14 @@ func (s *PostService) UpdatePost(
 
 func (s *PostService) DeletePost(
 	ctx context.Context,
-	userID, postID int64,
+	userID int64,
+	postID string,
 ) error {
 	if userID <= 0 {
 		return domain.ErrInvalidAccessToken
 	}
 
-	if postID <= 0 {
+	if strings.TrimSpace(postID) == "" {
 		return domain.ErrInvalidPostID
 	}
 
