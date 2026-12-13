@@ -25,3 +25,8 @@ CREATE TABLE posts (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX idx_posts_author_id ON posts(author_id);
+
+CREATE INDEX idx_posts_created_at_id
+    ON posts(created_at DESC, id DESC);
