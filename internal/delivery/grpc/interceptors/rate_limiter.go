@@ -25,8 +25,8 @@ func (u *UnaryRateLimiterInterceptor) Allow(ctx context.Context, ip string) (boo
 	return allowed, err
 }
 
-func NewUnaryRateLimiterInterceptor(r *redis.Client, l int, w int, s string) (*UnaryRateLimiterInterceptor, error) {
-	window, err := newSlidingWindow(r, l, w, s)
+func NewUnaryRateLimiterInterceptor(r *redis.Client, l int, w int, s string, scriptLoadTimeout time.Duration) (*UnaryRateLimiterInterceptor, error) {
+	window, err := newSlidingWindow(r, l, w, s, scriptLoadTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -67,6 +67,7 @@ func newSlidingWindow(
 	rdb *redis.Client,
 	limit, window int,
 	path string,
+	scriptLoadTimeout time.Duration,
 ) (*slidingWindow, error) {
 	if rdb == nil || limit <= 0 || window <= 0 {
 		return nil, fmt.Errorf(
@@ -83,7 +84,7 @@ func newSlidingWindow(
 
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
-		5*time.Second,
+		scriptLoadTimeout,
 	)
 	defer cancel()
 

@@ -38,11 +38,17 @@ type PostRepositoryInterface interface {
 }
 
 type PostService struct {
-	repo PostRepositoryInterface
+	repo            PostRepositoryInterface
+	defaultPageSize int32
+	maxPageSize     int32
 }
 
-func NewPostService(r PostRepositoryInterface) *PostService {
-	return &PostService{repo: r}
+func NewPostService(r PostRepositoryInterface, defaultPageSize int32, maxPageSize int32) *PostService {
+	return &PostService{
+		repo:            r,
+		defaultPageSize: defaultPageSize,
+		maxPageSize:     maxPageSize,
+	}
 }
 
 func (s *PostService) ListPosts(
@@ -54,12 +60,12 @@ func (s *PostService) ListPosts(
 		return nil, domain.ErrInvalidAccessToken
 	}
 
-	if page < 0 || size < 0 || size > 100 {
+	if page < 0 || size < 0 || size > s.maxPageSize {
 		return nil, domain.ErrInvalidPagination
 	}
 
 	if size == 0 {
-		size = 20
+		size = s.defaultPageSize
 	}
 
 	offset := (int64(page) - 1) * int64(size)

@@ -9,8 +9,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-const refreshTokenTTL = 30 * 24 * time.Hour
-
 type AuthRepositoryInterface interface {
 	CreateUser(ctx context.Context, login, password, userIdentify string) (*domain.Auth, error)
 	LoginUser(ctx context.Context, login, password, userIdentify string) (*domain.Auth, error)
@@ -25,14 +23,18 @@ type AuthTokenInterface interface {
 }
 
 type AuthService struct {
-	repo  AuthRepositoryInterface
-	tkMgr AuthTokenInterface
+	repo            AuthRepositoryInterface
+	tkMgr           AuthTokenInterface
+	refreshTokenTTL time.Duration
+	bcryptCost      int
 }
 
-func NewAuthService(r AuthRepositoryInterface, t AuthTokenInterface) *AuthService {
+func NewAuthService(r AuthRepositoryInterface, t AuthTokenInterface, refreshTokenTTL time.Duration, bcryptCost int) *AuthService {
 	return &AuthService{
-		repo:  r,
-		tkMgr: t,
+		repo:            r,
+		tkMgr:           t,
+		refreshTokenTTL: refreshTokenTTL,
+		bcryptCost:      bcryptCost,
 	}
 }
 
@@ -42,7 +44,7 @@ func (a *AuthService) CreateUser(
 ) (*domain.Auth, error) {
 	passwordHash, err := bcrypt.GenerateFromPassword(
 		[]byte(password),
-		bcrypt.DefaultCost,
+		a.bcryptCost,
 	)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -86,7 +88,7 @@ func (a *AuthService) createTokens(
 			UserID:             user.ID,
 			TokenValue:         refreshToken,
 			UserIdentifyString: userIdentify,
-			ExpiresAt:          time.Now().Add(refreshTokenTTL),
+			ExpiresAt:          time.Now().Add(a.refreshTokenTTL),
 		},
 	)
 	if err != nil {

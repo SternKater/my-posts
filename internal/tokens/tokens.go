@@ -19,17 +19,21 @@ var ErrJWTSecretRequired = errors.New(
 )
 
 type TokenManager struct {
-	jwtSecret []byte
+	jwtSecret      []byte
+	accessTokenTTL time.Duration
 }
 
-func NewTokenManager(secret []byte) *TokenManager {
-	return &TokenManager{jwtSecret: secret}
+func NewTokenManager(secret []byte, accessTokenTTL time.Duration) *TokenManager {
+	return &TokenManager{
+		jwtSecret:      secret,
+		accessTokenTTL: accessTokenTTL,
+	}
 }
 
 func (t *TokenManager) JWTByUserID(id int64) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256,
 		jwt.MapClaims{"user_id": id,
-			"exp": time.Now().Add(time.Minute * 15).Unix()},
+			"exp": time.Now().Add(t.accessTokenTTL).Unix()},
 	)
 	jwtToken, err := token.SignedString(t.jwtSecret)
 	if err != nil {
