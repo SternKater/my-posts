@@ -3,7 +3,6 @@ package interceptors
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 
 	"my-post/internal/domain"
@@ -32,9 +31,8 @@ type UnaryTokenInterceptor struct {
 	secret         []byte
 }
 
-func NewUnaryTokenInterceptor(db *redis.Client, extractor jwtExtractor) (*UnaryTokenInterceptor, error) {
-	secret := os.Getenv("JWT_SECRET")
-	if strings.TrimSpace(string(secret)) == "" {
+func NewUnaryTokenInterceptor(db *redis.Client, secret string, extractor jwtExtractor) (*UnaryTokenInterceptor, error) {
+	if strings.TrimSpace(secret) == "" {
 		return nil, domain.ErrJWTSecretRequired
 	}
 	return &UnaryTokenInterceptor{rdb: db, tokenExtractor: extractor, secret: []byte(secret)}, nil

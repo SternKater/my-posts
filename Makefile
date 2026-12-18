@@ -1,5 +1,9 @@
+
+-include .env
+export
+
 # --- Config vars ---
-DB_URL=postgres://user:password@localhost:5433/my-post-db?sslmode=disable
+DB_URL=$(POSTGRES_CONN_STR)
 MIGRATIONS_DIR=scripts/migrations
 COMPOSE_FILE=deployments/docker-compose.yaml
 PROTO_DIR=api/proto
@@ -8,7 +12,11 @@ PKG_DIR=pkg
 # find all .protos
 PROTO_FILES=$(shell find ./$(PROTO_DIR) -name "*.proto")
 
-.PHONY: gen-proto docker-up docker-down migrate-create migrate-up migrate-down migrate-rollback migrate-version
+.PHONY: run gen-proto docker-up docker-down migrate-create migrate-up migrate-down migrate-rollback migrate-version
+
+# --- Run ---
+run:
+	go run ./cmd/gateway/main.go
 
 # --- gRPC gen ---
 gen-proto:
@@ -25,11 +33,11 @@ gen-proto:
 
 # start all services
 docker-up:
-	docker compose -f deployments/docker-compose.yaml --project-directory . up -d
+	docker compose --env-file .env -f $(COMPOSE_FILE) --project-directory . up -d
 
 # down DB
 docker-down:
-	docker-compose -f $(COMPOSE_FILE) --project-directory . down
+	docker compose --env-file .env -f $(COMPOSE_FILE) --project-directory . down
 
 # new migration (e.g. make migrate-create name=init_schema)
 migrate-create:

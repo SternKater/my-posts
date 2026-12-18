@@ -6,7 +6,10 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
+	"time"
 
 	"my-post/internal/delivery/grpc/handler"
 	"my-post/internal/delivery/grpc/interceptors"
@@ -19,6 +22,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/grpc"
 )
 
@@ -26,30 +30,45 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Reddis
-	redisConnStr := os.Getenv("REDIS_CONN_STR")
-	if redisConnStr == "" {
-		redisConnStr = "localhost:6380"
-	}
+	// Redis
+	redisConnStr := mustHaveEnv("REDIS_CONN_STR")
 	rdb := redis.NewClient(&redis.Options{Addr: redisConnStr})
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		log.Fatalf("[SERVER]: Failed to ping Redis: %v", err)
 	}
 	defer rdb.Close()
+
 	// Rate Limit check
-	rateLimiterInterceptor, err := interceptors.NewUnaryRateLimiterInterceptor(rdb, 10, 60, "scripts/lua/rate_limiter.lua")
+	rateLimit := mustHaveEnvInt("RATE_LIMIT")
+	rateWindow := mustHaveEnvInt("RATE_LIMIT_WINDOW_SECONDS")
+	scriptPath := mustHaveEnv("RATE_LIMITER_SCRIPT_PATH")
+	scriptLoadTimeout := mustHaveEnvDuration("REDIS_SCRIPT_LOAD_TIMEOUT")
+
+	rateLimiterInterceptor, err := interceptors.NewUnaryRateLimiterInterceptor(
+		rdb, rateLimit, rateWindow, scriptPath, scriptLoadTimeout,
+	)
 	if err != nil {
 		log.Fatalf("[SERVER]: Failed to create RateLimiterInterceptor: %v", err)
 	}
+
 	// BruteForce Limit check
-	bruteForceLimiterInterceptor, err := interceptors.NewUnaryBruteForceLimiterInterceptor(rdb, 5, 30, "scripts/lua/rate_limiter.lua")
+	bruteForceLimit := mustHaveEnvInt("BRUTE_FORCE_LIMIT")
+	bruteForceWindow := mustHaveEnvInt("BRUTE_FORCE_WINDOW_SECONDS")
+	bruteCleanupTimeout := mustHaveEnvDuration("BRUTE_FORCE_CLEANUP_TIMEOUT")
+
+	bruteForceLimiterInterceptor, err := interceptors.NewUnaryBruteForceLimiterInterceptor(
+		rdb, bruteForceLimit, bruteForceWindow, scriptPath, scriptLoadTimeout, bruteCleanupTimeout,
+	)
 	if err != nil {
 		log.Fatalf("[SERVER]: Failed to create BruteForceLimiterInterceptor: %v", err)
 	}
+
 	// JWT-token check
-	jwtSecret := os.Getenv("JWT_SECRET")
-	tkMgr := tokens.NewTokenManager([]byte(jwtSecret))
-	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, tkMgr)
+	jwtSecret := mustHaveEnv("JWT_SECRET")
+	accessTokenTTL := mustHaveEnvDuration("AUTH_ACCESS_TOKEN_TTL")
+
+	tkMgr := tokens.NewTokenManager([]byte(jwtSecret), accessTokenTTL)
+	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, jwtSecret, tkMgr)
 
 	if err != nil {
 		log.Fatal(err)
@@ -64,10 +83,7 @@ func main() {
 	)
 
 	// DB routine
-	postgresConnStr := os.Getenv("POSTGRES_CONN_STR")
-	if postgresConnStr == "" {
-		postgresConnStr = "postgres://user:password@localhost:5433/my-post-db"
-	}
+	postgresConnStr := mustHaveEnv("POSTGRES_CONN_STR")
 	postgresPool, err := pgxpool.New(ctx, postgresConnStr)
 	if err != nil {
 		log.Fatalf("[SERVER]: Failed to connect to db: %v", err)
@@ -79,25 +95,40 @@ func main() {
 
 	// handler
 	// repository in service
+	refreshTokenTTL := mustHaveEnvDuration("AUTH_REFRESH_TOKEN_TTL")
+	bcryptCost := mustHaveEnvInt("AUTH_BCRYPT_COST")
+
+	if bcryptCost < bcrypt.MinCost || bcryptCost > bcrypt.MaxCost {
+		log.Fatal("[CONFIG]: Invalid AUTH_BCRYPT_COST")
+	}
+
 	authRepository := postgres.NewAuthRepository(postgresPool)
-	authService := service.NewAuthService(authRepository, tkMgr)
+	authService := service.NewAuthService(authRepository, tkMgr, refreshTokenTTL, bcryptCost)
 	authHandler := handler.NewAuthHandler(authService)
 
 	auth.RegisterAuthServiceServer(grpcServer, authHandler)
 
+	defaultPageSize := mustHaveEnvInt("POST_DEFAULT_PAGE_SIZE")
+	maxPageSize := mustHaveEnvInt("POST_MAX_PAGE_SIZE")
+
+	if defaultPageSize > maxPageSize {
+		log.Fatal("[CONFIG]: POST_DEFAULT_PAGE_SIZE must not exceed POST_MAX_PAGE_SIZE")
+	}
+
 	postRepository := mock.NewMockPostRepository()
-	postService := service.NewPostService(postRepository)
+	postService := service.NewPostService(postRepository, int32(defaultPageSize), int32(maxPageSize))
 	postHandler := handler.NewPostHandler(postService)
 
 	posts.RegisterPostServiceServer(grpcServer, postHandler)
 
-	lis, err := net.Listen("tcp", ":50051")
+	grpcAddr := mustHaveEnv("GRPC_ADDR")
+	lis, err := net.Listen("tcp", grpcAddr)
 	if err != nil {
 		log.Fatalf("Failed to listen: %v", err)
 	}
 
 	go func() {
-		log.Println("🚀[SERVER]: gRPC server is started on :50051")
+		log.Printf("🚀[SERVER]: gRPC server is started on %s", grpcAddr)
 		if err := grpcServer.Serve(lis); err != nil && err != grpc.ErrServerStopped {
 			log.Fatalf("[SERVER]: Failed to serve: %v", err)
 		}
@@ -109,4 +140,34 @@ func main() {
 	grpcServer.GracefulStop()
 
 	log.Println("👋[SERVER]: Server successfully stopped. Bye!")
+}
+
+func mustHaveEnv(name string) string {
+	value := os.Getenv(name)
+
+	if strings.TrimSpace(value) == "" {
+		log.Fatalf("[CONFIG]: %s is required", name)
+	}
+
+	return value
+}
+
+func mustHaveEnvInt(name string) int {
+	value, err := strconv.ParseInt(mustHaveEnv(name), 10, 32)
+
+	if err != nil || value <= 0 {
+		log.Fatalf("[CONFIG]: %s must be a positive integer", name)
+	}
+
+	return int(value)
+}
+
+func mustHaveEnvDuration(name string) time.Duration {
+	value, err := time.ParseDuration(mustHaveEnv(name))
+
+	if err != nil || value <= 0 {
+		log.Fatalf("[CONFIG]: %s must be a positive duration", name)
+	}
+
+	return value
 }
