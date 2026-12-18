@@ -12,6 +12,8 @@
 *.test
 *.out
 coverage.txt
+*.py
+skeleton/
 
 # workspaces
 go.work
