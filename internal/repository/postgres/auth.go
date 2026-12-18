@@ -51,7 +51,10 @@ func (r *AuthRepository) CreateUser(
 		return nil, domain.ErrInternal
 	}
 
-	return mockAuthentication(userID, userName), nil
+	return &domain.Auth{
+		ID:   userID,
+		Name: userName,
+	}, nil
 }
 
 func (r *AuthRepository) LoginUser(
@@ -99,7 +102,10 @@ func (r *AuthRepository) LoginUser(
 		return nil, domain.ErrInternal
 	}
 
-	return mockAuthentication(userID, userName), nil
+	return &domain.Auth{
+		ID:   userID,
+		Name: userName,
+	}, nil
 }
 
 func (r *AuthRepository) LogoutUser(
@@ -117,11 +123,39 @@ func (r *AuthRepository) NewTokenUser(
 	return nil, domain.ErrInvalidRefreshToken
 }
 
-func mockAuthentication(userID int64, login string) *domain.Auth {
-	return &domain.Auth{
-		ID:           userID,
-		Name:         login,
-		AccessToken:  "mock_access_token",
-		RefreshToken: "mock_refresh_token",
+func (r *AuthRepository) SaveRefreshToken(
+	ctx context.Context,
+	token domain.AuthRefreshToken,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
 	}
+
+	const query = `
+		INSERT INTO refresh_tokens (
+			user_id,
+			token_value,
+			expires_at,
+			user_identify_string
+		)
+		VALUES ($1, $2, $3, $4)
+	`
+
+	_, err := r.pool.Exec(
+		ctx,
+		query,
+		token.UserID,
+		token.TokenValue,
+		token.ExpiresAt,
+		token.UserIdentifyString,
+	)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+
+		return domain.ErrInternal
+	}
+
+	return nil
 }

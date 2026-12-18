@@ -20,4 +20,7 @@ var (
 	ErrInvalidPagination   = errors.New(
 		"page must be non-negative; size must be between 0 and 100",
 	)
+	ErrJWTSecretRequired = errors.New(
+		"JWT_SECRET environment variable is required and cannot be empty",
+	)
 )

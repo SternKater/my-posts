@@ -1,5 +1,5 @@
 # --- Config vars ---
-DB_URL=postgres://user:password@localhost:5433/carsharing_db?sslmode=disable
+DB_URL=postgres://user:password@localhost:5433/my-post-db?sslmode=disable
 MIGRATIONS_DIR=scripts/migrations
 COMPOSE_FILE=deployments/docker-compose.yaml
 PROTO_DIR=api/proto
@@ -25,7 +25,7 @@ gen-proto:
 
 # start all services
 docker-up:
-	docker-compose -f $(COMPOSE_FILE) --project-directory . up -d
+	docker compose -f deployments/docker-compose.yaml --project-directory . up -d
 
 # down DB
 docker-down:

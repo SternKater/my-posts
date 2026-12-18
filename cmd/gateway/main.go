@@ -48,12 +48,12 @@ func main() {
 	}
 	// JWT-token check
 	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
-		jwtSecret = "jwt-secret"
-	}
-
 	tkMgr := tokens.NewTokenManager([]byte(jwtSecret))
-	tokenInterceptor := interceptors.NewUnaryTokenInterceptor(rdb, tkMgr)
+	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, tkMgr)
+
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	grpcServer := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
@@ -66,7 +66,7 @@ func main() {
 	// DB routine
 	postgresConnStr := os.Getenv("POSTGRES_CONN_STR")
 	if postgresConnStr == "" {
-		postgresConnStr = "postgres://user:password@localhost:5433/carsharing_db"
+		postgresConnStr = "postgres://user:password@localhost:5433/my-post-db"
 	}
 	postgresPool, err := pgxpool.New(ctx, postgresConnStr)
 	if err != nil {
@@ -80,7 +80,7 @@ func main() {
 	// handler
 	// repository in service
 	authRepository := postgres.NewAuthRepository(postgresPool)
-	authService := service.NewAuthService(authRepository, nil)
+	authService := service.NewAuthService(authRepository, tkMgr)
 	authHandler := handler.NewAuthHandler(authService)
 
 	auth.RegisterAuthServiceServer(grpcServer, authHandler)

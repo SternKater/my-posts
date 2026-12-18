@@ -1,24 +1,24 @@
 services:
   db:
     image: postgres:15-alpine
-    container_name: my_carsharing_postgres
+    container_name: my-post-postgres
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
-      POSTGRES_DB: carsharing_db # DB name
+      POSTGRES_DB: my-post-db # DB name
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d carsharing_db"]
+      test: ["CMD-SHELL", "pg_isready -U user -d my-post-db"]
       interval: 5s
       timeout: 5s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    container_name: my_carsharing_redis
+    container_name: my-post-redis
     ports:
       - "6380:6379"
 
