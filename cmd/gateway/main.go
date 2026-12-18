@@ -13,7 +13,6 @@ import (
 
 	"my-post/internal/delivery/grpc/handler"
 	"my-post/internal/delivery/grpc/interceptors"
-	"my-post/internal/repository/mock"
 	"my-post/internal/repository/postgres"
 	"my-post/internal/service"
 	"my-post/internal/tokens"
@@ -115,7 +114,7 @@ func main() {
 		log.Fatal("[CONFIG]: POST_DEFAULT_PAGE_SIZE must not exceed POST_MAX_PAGE_SIZE")
 	}
 
-	postRepository := mock.NewMockPostRepository()
+	postRepository := postgres.NewPostRepository(postgresPool)
 	postService := service.NewPostService(postRepository, int32(defaultPageSize), int32(maxPageSize))
 	postHandler := handler.NewPostHandler(postService)
 

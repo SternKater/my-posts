@@ -2,21 +2,21 @@ package handler
 
 import (
 	"context"
-	"strconv"
 
 	"my-post/internal/domain"
 	posts "my-post/pkg/post"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type PostServiceInterface interface {
 	ListPosts(ctx context.Context, userID int64, page, size int32) ([]domain.Post, error)
-	GetPost(ctx context.Context, userID, postID int64) (*domain.Post, error)
-	CreatePost(ctx context.Context, userID int64, title, content string) (*domain.Post, error)
-	UpdatePost(ctx context.Context, userID, postID int64, title, content string) (*domain.Post, error)
-	DeletePost(ctx context.Context, userID, postID int64) error
+	GetPost(ctx context.Context, userID int64, postID string) (*domain.Post, error)
+	CreatePost(ctx context.Context, userID int64, title, body string) (*domain.Post, error)
+	UpdatePost(ctx context.Context, userID int64, postID string, title, body string) (*domain.Post, error)
+	DeletePost(ctx context.Context, userID int64, postID string) error
 }
 
 type PostHandler struct {
@@ -85,7 +85,7 @@ func (h *PostHandler) CreatePost(
 		ctx,
 		userID,
 		req.GetTitle(),
-		req.GetContent(),
+		req.GetBody(),
 	)
 	if err != nil {
 		return nil, err
@@ -108,7 +108,7 @@ func (h *PostHandler) UpdatePost(
 		userID,
 		req.GetPostId(),
 		req.GetTitle(),
-		req.GetContent(),
+		req.GetBody(),
 	)
 	if err != nil {
 		return nil, err
@@ -143,9 +143,11 @@ func checkUserID(ctx context.Context) (int64, error) {
 
 func postToProto(p *domain.Post) *posts.Post {
 	return &posts.Post{
-		Id:      p.ID,
-		Title:   p.Title,
-		Content: p.Content,
-		UserId:  strconv.FormatInt(p.UserID, 10),
+		Id:        p.ID,
+		AuthorId:  p.AuthorID,
+		Title:     p.Title,
+		Body:      p.Body,
+		CreatedAt: timestamppb.New(p.CreatedAt),
+		UpdatedAt: timestamppb.New(p.UpdatedAt),
 	}
 }

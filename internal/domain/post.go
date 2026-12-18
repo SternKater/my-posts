@@ -1,8 +1,12 @@
 package domain
 
+import "time"
+
 type Post struct {
-	ID      int64
-	UserID  int64
-	Title   string
-	Content string
+	ID        string
+	AuthorID  int64
+	Title     string
+	Body      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }

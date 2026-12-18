@@ -3,12 +3,15 @@ syntax = "proto3";
 package posts;
 
 option go_package = "my-post/pkg/post;posts";
+import "google/protobuf/timestamp.proto";
 
 message Post {
-  int64 id       = 1;
-  string title   = 2;
-  string content = 3;
-  string user_id = 4;
+  string id = 1;
+  string title = 2;
+  string body = 3;
+  int64 author_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
 }
 
 message ListPostsRequest {
@@ -21,7 +24,7 @@ message ListPostsResponse {
 }
 
 message GetPostRequest {
-  int64 post_id = 1;
+  string post_id = 1;
 }
 
 message GetPostResponse {
@@ -30,7 +33,7 @@ message GetPostResponse {
 
 message CreatePostRequest {
   string title   = 1;
-  string content = 2;
+  string body = 2;
 }
 
 message CreatePostResponse {
@@ -38,9 +41,9 @@ message CreatePostResponse {
 }
 
 message UpdatePostRequest {
-  int64 post_id   = 1;
+  string post_id   = 1;
   string title   = 2;
-  string content = 3;
+  string body = 3;
 }
 
 message UpdatePostResponse {
@@ -48,7 +51,7 @@ message UpdatePostResponse {
 }
 
 message DeletePostRequest {
-  int64 post_id = 1;
+  string post_id = 1;
 }
 
 message DeletePostResponse {}
