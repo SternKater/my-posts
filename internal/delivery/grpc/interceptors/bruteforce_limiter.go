@@ -13,7 +13,8 @@ import (
 )
 
 type UnaryBruteForceLimiterInterceptor struct {
-	window *slidingWindow
+	window         *slidingWindow
+	cleanupTimeout time.Duration
 }
 
 // Allow records an attempt. The interceptor additionally releases the reservation
@@ -23,12 +24,15 @@ func (u *UnaryBruteForceLimiterInterceptor) Allow(ctx context.Context, login str
 	return allowed, err
 }
 
-func NewUnaryBruteForceLimiterInterceptor(r *redis.Client, l int, w int, s string) (*UnaryBruteForceLimiterInterceptor, error) {
-	window, err := newSlidingWindow(r, l, w, s)
+func NewUnaryBruteForceLimiterInterceptor(r *redis.Client, l int, w int, s string, scriptLoadTimeout time.Duration, cleanupTimeout time.Duration) (*UnaryBruteForceLimiterInterceptor, error) {
+	window, err := newSlidingWindow(r, l, w, s, scriptLoadTimeout)
 	if err != nil {
 		return nil, err
 	}
-	return &UnaryBruteForceLimiterInterceptor{window: window}, nil
+	return &UnaryBruteForceLimiterInterceptor{
+		window:         window,
+		cleanupTimeout: cleanupTimeout,
+	}, nil
 }
 
 func (u *UnaryBruteForceLimiterInterceptor) UnaryServerInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
@@ -61,7 +65,7 @@ func (u *UnaryBruteForceLimiterInterceptor) UnaryServerInterceptor(ctx context.C
 	if !authenticationFailed(err) {
 		// Refund only this attempt, preserving failures from concurrent requests.
 		// A cancelled RPC must not prevent the refund of an infrastructure error.
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.cleanupTimeout)
 		defer cancel()
 		if releaseErr := u.window.rdb.ZRem(cleanupCtx, key, id).Err(); releaseErr != nil && err == nil {
 			return nil, status.Error(codes.Unavailable, "Brute-force limiter unavailable")

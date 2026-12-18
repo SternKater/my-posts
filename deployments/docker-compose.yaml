@@ -3,24 +3,24 @@ services:
     image: postgres:15-alpine
     container_name: my-post-postgres
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: my-post-db # DB name
+      POSTGRES_USER: ${DB_USER:?DB_USER is required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME is required} # DB name
     ports:
-      - "5433:5432"
+      - "${DB_PORT:?DB_PORT is required}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d my-post-db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: ${DB_HEALTHCHECK_INTERVAL:?DB_HEALTHCHECK_INTERVAL is required}
+      timeout: ${DB_HEALTHCHECK_TIMEOUT:?DB_HEALTHCHECK_TIMEOUT is required}
+      retries: ${DB_HEALTHCHECK_RETRIES:?DB_HEALTHCHECK_RETRIES is required}
 
   redis:
     image: redis:7-alpine
     container_name: my-post-redis
     ports:
-      - "6380:6379"
+      - "${REDIS_PORT:?REDIS_PORT is required}:6379"
 
 volumes:
   pgdata:
