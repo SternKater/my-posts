@@ -2,9 +2,9 @@ package interceptors
 
 import (
 	"context"
-	"time"
-
 	"my-post/pkg/auth"
+	"strings"
+	"time"
 
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -19,8 +19,17 @@ type UnaryBruteForceLimiterInterceptor struct {
 
 // Allow records an attempt. The interceptor additionally releases the reservation
 // after successful authentication or an infrastructure error.
-func (u *UnaryBruteForceLimiterInterceptor) Allow(ctx context.Context, login string) (bool, error) {
-	_, allowed, err := u.window.reserve(ctx, "brute:login:v2:"+login)
+func (u *UnaryBruteForceLimiterInterceptor) Allow(
+	ctx context.Context,
+	login string,
+) (bool, error) {
+	login = strings.ToLower(strings.TrimSpace(login))
+
+	_, allowed, err := u.window.reserve(
+		ctx,
+		"brute:login:v2:"+login,
+	)
+
 	return allowed, err
 }
 
@@ -49,8 +58,10 @@ func (u *UnaryBruteForceLimiterInterceptor) UnaryServerInterceptor(ctx context.C
 	default:
 		return handler(ctx, req)
 	}
+	login = strings.ToLower(strings.TrimSpace(login))
+
 	if login == "" {
-		return nil, status.Error(codes.InvalidArgument, "Username is required")
+		return handler(ctx, req)
 	}
 	key := "brute:login:v2:" + login
 	id, allowed, err := u.window.reserve(ctx, key)
