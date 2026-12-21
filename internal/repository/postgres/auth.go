@@ -31,7 +31,7 @@ func (r *AuthRepository) CreateUser(
 	const query = `
 		INSERT INTO users (login, password_hash)
 		VALUES ($1, $2)
-		ON CONFLICT (login) DO NOTHING
+		ON CONFLICT (lower(login)) DO NOTHING
 		RETURNING id, login
 	`
 
@@ -73,7 +73,7 @@ func (r *AuthRepository) LoginUser(
 	const query = `
 		SELECT id, login, password_hash
 		FROM users
-		WHERE login = $1
+		WHERE lower(login) = lower($1)
 	`
 
 	var userID int64
