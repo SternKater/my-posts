@@ -74,6 +74,7 @@ func (r *AuthRepository) LoginUser(
 		SELECT id, login, password_hash
 		FROM users
 		WHERE lower(login) = lower($1)
+		  AND deleted_datetime IS NULL
 	`
 
 	var userID int64
@@ -92,9 +93,11 @@ func (r *AuthRepository) LoginUser(
 		[]byte(passwordHash),
 		[]byte(password),
 	)
+
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr
 	}
+
 	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
 		return nil, domain.ErrInvalidCredentials
 	}
@@ -138,10 +141,14 @@ func (r *AuthRepository) SaveRefreshToken(
 			expires_at,
 			user_identify_string
 		)
-		VALUES ($1, $2, $3, $4)
+		SELECT id, $2, $3, $4
+		FROM users
+		WHERE id = $1
+		  AND deleted_datetime IS NULL
+		FOR SHARE
 	`
 
-	_, err := r.pool.Exec(
+	result, err := r.pool.Exec(
 		ctx,
 		query,
 		token.UserID,
@@ -157,5 +164,101 @@ func (r *AuthRepository) SaveRefreshToken(
 		return domain.ErrInternal
 	}
 
+	if result.RowsAffected() == 0 {
+		return domain.ErrInvalidCredentials
+	}
+
 	return nil
+}
+
+func (r *AuthRepository) DeleteUser(
+	ctx context.Context,
+	userID int64,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{
+		IsoLevel: pgx.ReadCommitted,
+	})
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return domain.ErrInternal
+	}
+	defer tx.Rollback(ctx)
+
+	const query = `
+		UPDATE users
+		SET deleted_datetime = NOW()
+		WHERE id = $1
+		  AND deleted_datetime IS NULL
+	`
+
+	result, err := tx.Exec(ctx, query, userID)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return domain.ErrInternal
+	}
+
+	if result.RowsAffected() == 0 {
+		return domain.ErrInvalidAccessToken
+	}
+
+	const deleteTokensQuery = `
+		DELETE FROM refresh_tokens
+		WHERE user_id = $1
+	`
+
+	_, err = tx.Exec(ctx, deleteTokensQuery, userID)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return domain.ErrInternal
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		return domain.ErrInternal
+	}
+
+	return nil
+}
+
+func (r *AuthRepository) IsUserActive(
+	ctx context.Context,
+	userID int64,
+) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+
+	const query = `
+		SELECT EXISTS (
+			SELECT 1
+			FROM users
+			WHERE id = $1
+			  AND deleted_datetime IS NULL
+		)
+	`
+
+	var active bool
+
+	err := r.pool.QueryRow(ctx, query, userID).
+		Scan(&active)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return false, ctxErr
+		}
+		return false, domain.ErrInternal
+	}
+
+	return active, nil
 }

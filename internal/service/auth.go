@@ -16,6 +16,7 @@ type AuthRepositoryInterface interface {
 	SaveRefreshToken(ctx context.Context, token domain.AuthRefreshToken) error
 	LogoutUser(ctx context.Context, userId int64, userIdentify string) error
 	NewTokenUser(ctx context.Context, refreshToken, userIdentify string) (*domain.Auth, error)
+	DeleteUser(ctx context.Context, userID int64) error
 }
 
 type AuthTokenInterface interface {
@@ -135,4 +136,15 @@ func validateLogin(login string) error {
 	}
 
 	return nil
+}
+
+func (a *AuthService) DeleteUser(
+	ctx context.Context,
+	userID int64,
+) error {
+	if userID <= 0 {
+		return domain.ErrInvalidAccessToken
+	}
+
+	return a.repo.DeleteUser(ctx, userID)
 }

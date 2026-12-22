@@ -52,6 +52,19 @@ func main() {
 		log.Fatalf("[SERVER]: Failed to create RateLimiterInterceptor: %v", err)
 	}
 
+	// DB routine
+	postgresConnStr := cfg.PostgresConnStr
+	postgresPool, err := pgxpool.New(ctx, postgresConnStr)
+	if err != nil {
+		log.Fatalf("[SERVER]: Failed to connect to db: %v", err)
+	}
+	if err := postgresPool.Ping(ctx); err != nil {
+		log.Fatalf("[SERVER]: DB ping error: %v", err)
+	}
+	defer postgresPool.Close()
+
+	authRepository := postgres.NewAuthRepository(postgresPool)
+
 	// BruteForce Limit check
 	bruteForceLimit := cfg.BruteForceLimit
 	bruteForceWindow := cfg.BruteForceWindowSeconds
@@ -69,7 +82,7 @@ func main() {
 	accessTokenTTL := cfg.AuthAccessTokenTTL
 
 	tkMgr := tokens.NewTokenManager([]byte(jwtSecret), accessTokenTTL)
-	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, jwtSecret, tkMgr)
+	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, jwtSecret, tkMgr, authRepository)
 
 	if err != nil {
 		log.Fatal(err)
@@ -83,23 +96,11 @@ func main() {
 		),
 	)
 
-	// DB routine
-	postgresConnStr := cfg.PostgresConnStr
-	postgresPool, err := pgxpool.New(ctx, postgresConnStr)
-	if err != nil {
-		log.Fatalf("[SERVER]: Failed to connect to db: %v", err)
-	}
-	if err := postgresPool.Ping(ctx); err != nil {
-		log.Fatalf("[SERVER]: DB ping error: %v", err)
-	}
-	defer postgresPool.Close()
-
 	// handler
 	// repository in service
 	refreshTokenTTL := cfg.AuthRefreshTokenTTL
 	bcryptCost := cfg.AuthBcryptCost
 
-	authRepository := postgres.NewAuthRepository(postgresPool)
 	authService := service.NewAuthService(authRepository, tkMgr, refreshTokenTTL, bcryptCost)
 	authHandler := handler.NewAuthHandler(authService)
 
