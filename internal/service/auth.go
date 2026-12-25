@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"my-post/internal/domain"
@@ -15,6 +16,7 @@ type AuthRepositoryInterface interface {
 	SaveRefreshToken(ctx context.Context, token domain.AuthRefreshToken) error
 	LogoutUser(ctx context.Context, userId int64, userIdentify string) error
 	NewTokenUser(ctx context.Context, refreshToken, userIdentify string) (*domain.Auth, error)
+	DeleteUser(ctx context.Context, userID int64) error
 }
 
 type AuthTokenInterface interface {
@@ -42,6 +44,12 @@ func (a *AuthService) CreateUser(
 	ctx context.Context,
 	login, password, userIdentify string,
 ) (*domain.Auth, error) {
+
+	err := validateLogin(login)
+	if err != nil {
+		return nil, err
+	}
+
 	passwordHash, err := bcrypt.GenerateFromPassword(
 		[]byte(password),
 		a.bcryptCost,
@@ -62,6 +70,12 @@ func (a *AuthService) LoginUser(
 	ctx context.Context,
 	login, password, userIdentify string,
 ) (*domain.Auth, error) {
+
+	err := validateLogin(login)
+	if err != nil {
+		return nil, err
+	}
+
 	user, err := a.repo.LoginUser(ctx, login, password, userIdentify)
 	if err != nil {
 		return nil, err
@@ -114,4 +128,23 @@ func (a *AuthService) NewTokenUser(
 	refreshToken, userIdentify string,
 ) (*domain.Auth, error) {
 	return a.repo.NewTokenUser(ctx, refreshToken, userIdentify)
+}
+
+func validateLogin(login string) error {
+	if strings.TrimSpace(login) == "" || len(login) > 20 {
+		return domain.ErrInvalidLogin
+	}
+
+	return nil
+}
+
+func (a *AuthService) DeleteUser(
+	ctx context.Context,
+	userID int64,
+) error {
+	if userID <= 0 {
+		return domain.ErrInvalidAccessToken
+	}
+
+	return a.repo.DeleteUser(ctx, userID)
 }

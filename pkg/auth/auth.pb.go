@@ -429,6 +429,78 @@ func (x *AuthRefreshResponse) GetAccessToken() string {
 	return ""
 }
 
+type DeleteUserRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteUserRequest) Reset() {
+	*x = DeleteUserRequest{}
+	mi := &file_auth_auth_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteUserRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteUserRequest) ProtoMessage() {}
+
+func (x *DeleteUserRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_auth_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteUserRequest.ProtoReflect.Descriptor instead.
+func (*DeleteUserRequest) Descriptor() ([]byte, []int) {
+	return file_auth_auth_proto_rawDescGZIP(), []int{8}
+}
+
+type DeleteUserResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteUserResponse) Reset() {
+	*x = DeleteUserResponse{}
+	mi := &file_auth_auth_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteUserResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteUserResponse) ProtoMessage() {}
+
+func (x *DeleteUserResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_auth_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteUserResponse.ProtoReflect.Descriptor instead.
+func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
+	return file_auth_auth_proto_rawDescGZIP(), []int{9}
+}
+
 var File_auth_auth_proto protoreflect.FileDescriptor
 
 const file_auth_auth_proto_rawDesc = "" +
@@ -456,12 +528,16 @@ const file_auth_auth_proto_rawDesc = "" +
 	"\x14user_identify_string\x18\x02 \x01(\tR\x12userIdentifyString\"]\n" +
 	"\x13AuthRefreshResponse\x12#\n" +
 	"\rrefresh_token\x18\x01 \x01(\tR\frefreshToken\x12!\n" +
-	"\faccess_token\x18\x02 \x01(\tR\vaccessToken2\xf3\x01\n" +
+	"\faccess_token\x18\x02 \x01(\tR\vaccessToken\"\x13\n" +
+	"\x11DeleteUserRequest\"\x14\n" +
+	"\x12DeleteUserResponse2\xb4\x02\n" +
 	"\vAuthService\x123\n" +
 	"\x06SignIn\x12\x13.auth.SignInRequest\x1a\x14.auth.SignInResponse\x123\n" +
 	"\x06SignUp\x12\x13.auth.SignUpRequest\x1a\x14.auth.SignUpResponse\x126\n" +
 	"\aSignOut\x12\x14.auth.SignOutRequest\x1a\x15.auth.SignOutResponse\x12B\n" +
-	"\vAuthRefresh\x12\x18.auth.AuthRefreshRequest\x1a\x19.auth.AuthRefreshResponseB\x17Z\x15my-post/pkg/auth;authb\x06proto3"
+	"\vAuthRefresh\x12\x18.auth.AuthRefreshRequest\x1a\x19.auth.AuthRefreshResponse\x12?\n" +
+	"\n" +
+	"DeleteUser\x12\x17.auth.DeleteUserRequest\x1a\x18.auth.DeleteUserResponseB\x17Z\x15my-post/pkg/auth;authb\x06proto3"
 
 var (
 	file_auth_auth_proto_rawDescOnce sync.Once
@@ -475,7 +551,7 @@ func file_auth_auth_proto_rawDescGZIP() []byte {
 	return file_auth_auth_proto_rawDescData
 }
 
-var file_auth_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_auth_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_auth_auth_proto_goTypes = []any{
 	(*SignInRequest)(nil),       // 0: auth.SignInRequest
 	(*SignInResponse)(nil),      // 1: auth.SignInResponse
@@ -485,18 +561,22 @@ var file_auth_auth_proto_goTypes = []any{
 	(*SignUpResponse)(nil),      // 5: auth.SignUpResponse
 	(*AuthRefreshRequest)(nil),  // 6: auth.AuthRefreshRequest
 	(*AuthRefreshResponse)(nil), // 7: auth.AuthRefreshResponse
+	(*DeleteUserRequest)(nil),   // 8: auth.DeleteUserRequest
+	(*DeleteUserResponse)(nil),  // 9: auth.DeleteUserResponse
 }
 var file_auth_auth_proto_depIdxs = []int32{
 	0, // 0: auth.AuthService.SignIn:input_type -> auth.SignInRequest
 	4, // 1: auth.AuthService.SignUp:input_type -> auth.SignUpRequest
 	2, // 2: auth.AuthService.SignOut:input_type -> auth.SignOutRequest
 	6, // 3: auth.AuthService.AuthRefresh:input_type -> auth.AuthRefreshRequest
-	1, // 4: auth.AuthService.SignIn:output_type -> auth.SignInResponse
-	5, // 5: auth.AuthService.SignUp:output_type -> auth.SignUpResponse
-	3, // 6: auth.AuthService.SignOut:output_type -> auth.SignOutResponse
-	7, // 7: auth.AuthService.AuthRefresh:output_type -> auth.AuthRefreshResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
+	8, // 4: auth.AuthService.DeleteUser:input_type -> auth.DeleteUserRequest
+	1, // 5: auth.AuthService.SignIn:output_type -> auth.SignInResponse
+	5, // 6: auth.AuthService.SignUp:output_type -> auth.SignUpResponse
+	3, // 7: auth.AuthService.SignOut:output_type -> auth.SignOutResponse
+	7, // 8: auth.AuthService.AuthRefresh:output_type -> auth.AuthRefreshResponse
+	9, // 9: auth.AuthService.DeleteUser:output_type -> auth.DeleteUserResponse
+	5, // [5:10] is the sub-list for method output_type
+	0, // [0:5] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -513,7 +593,7 @@ func file_auth_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_auth_proto_rawDesc), len(file_auth_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

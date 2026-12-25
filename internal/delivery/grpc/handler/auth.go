@@ -32,6 +32,8 @@ type AuthServiceInterface interface {
 		ctx context.Context,
 		refreshToken, userIdentify string,
 	) (*domain.Auth, error)
+
+	DeleteUser(ctx context.Context, userID int64) error
 }
 
 type AuthHandler struct {
@@ -56,7 +58,14 @@ func (a *AuthHandler) SignUp(
 		req.GetUserPassword(),
 		req.GetUserIdentifyString(),
 	)
+
 	if err != nil {
+		if errors.Is(err, domain.ErrInvalidCredentials) {
+			return nil, status.Error(
+				codes.Unauthenticated,
+				domain.ErrInvalidCredentials.Error(),
+			)
+		}
 		return nil, err
 	}
 
@@ -111,4 +120,34 @@ func (a *AuthHandler) AuthRefresh(
 		codes.Unimplemented,
 		"Mock refresh is not implemented",
 	)
+}
+
+func (a *AuthHandler) DeleteUser(
+	ctx context.Context,
+	req *auth.DeleteUserRequest,
+) (*auth.DeleteUserResponse, error) {
+	userID, err := checkUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	err = a.service.DeleteUser(ctx, userID)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidAccessToken):
+			return nil, status.Error(
+				codes.Unauthenticated,
+				domain.ErrInvalidAccessToken.Error(),
+			)
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			return nil, status.FromContextError(err).Err()
+		default:
+			return nil, status.Error(
+				codes.Internal,
+				domain.ErrInternal.Error(),
+			)
+		}
+	}
+
+	return &auth.DeleteUserResponse{}, nil
 }

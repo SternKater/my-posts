@@ -1,9 +1,12 @@
 CREATE TABLE users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    login VARCHAR(50) UNIQUE NOT NULL,
+    login VARCHAR(50) NOT NULL,
     password_hash VARCHAR(255) NOT NULL, -- bcrypt
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX idx_users_login_lower
+    ON users (lower(login));
 
 CREATE TABLE refresh_tokens (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
