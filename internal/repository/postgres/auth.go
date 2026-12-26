@@ -3,9 +3,9 @@ package postgres
 import (
 	"context"
 	"errors"
-	"strings"
-
+	"fmt"
 	"my-post/internal/domain"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,7 +48,8 @@ func (r *AuthRepository) CreateUser(
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}
-		return nil, domain.ErrInternal
+
+		return nil, fmt.Errorf("context: %w", err)
 	}
 
 	return &domain.Auth{
