@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"my-post/internal/domain"
 
@@ -25,7 +26,7 @@ func (r *PostRepository) ListPosts(
 	limit int32,
 ) ([]domain.Post, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -38,9 +39,9 @@ func (r *PostRepository) ListPosts(
 	rows, err := r.pool.Query(ctx, query, limit, offset)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
+			return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("list posts: query: %w: %v", domain.ErrInternal, err)
 	}
 
 	defer rows.Close()
@@ -60,9 +61,9 @@ func (r *PostRepository) ListPosts(
 		)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
-				return nil, ctxErr
+				return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 			}
-			return nil, domain.ErrInternal
+			return nil, fmt.Errorf("list posts: scan row: %w: %v", domain.ErrInternal, err)
 		}
 
 		posts = append(posts, post)
@@ -70,9 +71,9 @@ func (r *PostRepository) ListPosts(
 
 	if err := rows.Err(); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
+			return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("list posts: iterate rows: %w: %v", domain.ErrInternal, err)
 	}
 
 	return posts, nil
@@ -83,7 +84,7 @@ func (r *PostRepository) GetPost(
 	postID string,
 ) (*domain.Post, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -110,9 +111,9 @@ func (r *PostRepository) GetPost(
 
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
+			return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("get post: %w: %v", domain.ErrInternal, err)
 	}
 
 	return &post, nil
@@ -124,7 +125,7 @@ func (r *PostRepository) CreatePost(
 	title, body string,
 ) (*domain.Post, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -147,7 +148,7 @@ func (r *PostRepository) CreatePost(
 
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
+			return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
 
 		var pgErr *pgconn.PgError
@@ -156,7 +157,7 @@ func (r *PostRepository) CreatePost(
 			return nil, domain.ErrUserNotFound
 		}
 
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("create post: %w: %v", domain.ErrInternal, err)
 	}
 
 	return &post, nil
@@ -169,7 +170,7 @@ func (r *PostRepository) UpdatePost(
 	title, body string,
 ) (*domain.Post, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -200,9 +201,9 @@ func (r *PostRepository) UpdatePost(
 
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
+			return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("update post: %w: %v", domain.ErrInternal, err)
 	}
 
 	return &post, nil
@@ -214,7 +215,7 @@ func (r *PostRepository) DeletePost(
 	postID string,
 ) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -227,9 +228,9 @@ func (r *PostRepository) DeletePost(
 
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return domain.ErrInternal
+		return fmt.Errorf("delete post: %w: %v", domain.ErrInternal, err)
 	}
 
 	if result.RowsAffected() == 0 {
@@ -245,7 +246,7 @@ func (r *PostRepository) classifyWriteMiss(
 	postID string,
 ) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -265,9 +266,9 @@ func (r *PostRepository) classifyWriteMiss(
 
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return domain.ErrInternal
+		return fmt.Errorf("classify post write miss: %w: %v", domain.ErrInternal, err)
 	}
 
 	if authorID != userID {

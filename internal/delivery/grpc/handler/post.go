@@ -2,6 +2,8 @@ package handler
 
 import (
 	"context"
+	"errors"
+	"log"
 
 	"my-post/internal/domain"
 	posts "my-post/pkg/post"
@@ -44,7 +46,16 @@ func (h *PostHandler) ListPosts(
 		req.GetSize(),
 	)
 	if err != nil {
-		return nil, err
+		switch {
+		case errors.Is(err, domain.ErrInvalidPagination):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidPagination.Error())
+		default:
+			log.Printf("ListPosts: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
 	}
 
 	items := make([]*posts.Post, 0, len(result))
@@ -66,7 +77,16 @@ func (h *PostHandler) GetPost(
 
 	result, err := h.service.GetPost(ctx, userID, req.GetPostId())
 	if err != nil {
-		return nil, err
+		switch {
+		case errors.Is(err, domain.ErrPostNotFound):
+			return nil, status.Error(codes.NotFound, domain.ErrPostNotFound.Error())
+		default:
+			log.Printf("GetPost: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
 	}
 
 	return &posts.GetPostResponse{Post: postToProto(result)}, nil
@@ -88,7 +108,18 @@ func (h *PostHandler) CreatePost(
 		req.GetBody(),
 	)
 	if err != nil {
-		return nil, err
+		switch {
+		case errors.Is(err, domain.ErrInvalidPost):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidPost.Error())
+		case errors.Is(err, domain.ErrUserNotFound):
+			return nil, status.Error(codes.NotFound, domain.ErrUserNotFound.Error())
+		default:
+			log.Printf("CreatePost: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
 	}
 
 	return &posts.CreatePostResponse{Post: postToProto(result)}, nil
@@ -111,7 +142,22 @@ func (h *PostHandler) UpdatePost(
 		req.GetBody(),
 	)
 	if err != nil {
-		return nil, err
+		switch {
+		case errors.Is(err, domain.ErrInvalidPostID):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidPostID.Error())
+		case errors.Is(err, domain.ErrInvalidPost):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidPost.Error())
+		case errors.Is(err, domain.ErrPostNotFound):
+			return nil, status.Error(codes.NotFound, domain.ErrPostNotFound.Error())
+		case errors.Is(err, domain.ErrPostForbidden):
+			return nil, status.Error(codes.PermissionDenied, domain.ErrPostForbidden.Error())
+		default:
+			log.Printf("UpdatePost: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
 	}
 
 	return &posts.UpdatePostResponse{Post: postToProto(result)}, nil
@@ -127,7 +173,20 @@ func (h *PostHandler) DeletePost(
 	}
 
 	if err := h.service.DeletePost(ctx, userID, req.GetPostId()); err != nil {
-		return nil, err
+		switch {
+		case errors.Is(err, domain.ErrInvalidPostID):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidPostID.Error())
+		case errors.Is(err, domain.ErrPostNotFound):
+			return nil, status.Error(codes.NotFound, domain.ErrPostNotFound.Error())
+		case errors.Is(err, domain.ErrPostForbidden):
+			return nil, status.Error(codes.PermissionDenied, domain.ErrPostForbidden.Error())
+		default:
+			log.Printf("DeletePost: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
 	}
 
 	return &posts.DeletePostResponse{}, nil

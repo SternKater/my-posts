@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -55,7 +56,7 @@ func (a *AuthService) CreateUser(
 		a.bcryptCost,
 	)
 	if err != nil {
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("create user: hash password: %w: %v", domain.ErrInternal, err)
 	}
 
 	user, err := a.repo.CreateUser(ctx, login, string(passwordHash), userIdentify)

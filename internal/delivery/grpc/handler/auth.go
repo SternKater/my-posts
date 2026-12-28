@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log"
 
 	"my-post/internal/domain"
 	"my-post/pkg/auth"
@@ -60,13 +61,20 @@ func (a *AuthHandler) SignUp(
 	)
 
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) {
-			return nil, status.Error(
-				codes.Unauthenticated,
-				domain.ErrInvalidCredentials.Error(),
-			)
+		switch {
+		case errors.Is(err, domain.ErrInvalidLogin):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidLogin.Error())
+		case errors.Is(err, domain.ErrUserAlreadyExists):
+			return nil, status.Error(codes.AlreadyExists, domain.ErrUserAlreadyExists.Error())
+		case errors.Is(err, domain.ErrInvalidCredentials):
+			return nil, status.Error(codes.Unauthenticated, domain.ErrInvalidCredentials.Error())
+		default:
+			log.Printf("SignUp: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
 		}
-		return nil, err
 	}
 
 	return &auth.SignUpResponse{
@@ -87,13 +95,18 @@ func (a *AuthHandler) SignIn(
 		req.GetUserIdentifyString(),
 	)
 	if err != nil {
-		if errors.Is(err, domain.ErrInvalidCredentials) {
-			return nil, status.Error(
-				codes.Unauthenticated,
-				"invalid login or password",
-			)
+		switch {
+		case errors.Is(err, domain.ErrInvalidLogin):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidLogin.Error())
+		case errors.Is(err, domain.ErrInvalidCredentials):
+			return nil, status.Error(codes.Unauthenticated, "invalid login or password")
+		default:
+			log.Printf("SignIn: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
 		}
-		return nil, err
 	}
 
 	return &auth.SignInResponse{
@@ -135,17 +148,13 @@ func (a *AuthHandler) DeleteUser(
 	if err != nil {
 		switch {
 		case errors.Is(err, domain.ErrInvalidAccessToken):
-			return nil, status.Error(
-				codes.Unauthenticated,
-				domain.ErrInvalidAccessToken.Error(),
-			)
-		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
-			return nil, status.FromContextError(err).Err()
+			return nil, status.Error(codes.Unauthenticated, domain.ErrInvalidAccessToken.Error())
 		default:
-			return nil, status.Error(
-				codes.Internal,
-				domain.ErrInternal.Error(),
-			)
+			log.Printf("DeleteUser: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
 		}
 	}
 
