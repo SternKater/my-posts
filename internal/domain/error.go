@@ -19,6 +19,7 @@ var (
 	ErrInvalidPost         = errors.New("invalid post")
 	ErrInvalidPostID       = errors.New("invalid post id")
 	ErrInvalidPagination   = errors.New("invalid pagination")
+	ErrInvalidPassword     = errors.New("invalid password")
 
 	ErrJWTSecretRequired = errors.New(
 		"JWT_SECRET environment variable is required and cannot be empty",

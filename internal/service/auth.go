@@ -50,6 +50,10 @@ func (a *AuthService) CreateUser(
 		return nil, err
 	}
 
+	if err := validatePassword(password); err != nil {
+		return nil, err
+	}
+
 	passwordHash, err := bcrypt.GenerateFromPassword(
 		[]byte(password),
 		a.bcryptCost,
@@ -74,6 +78,10 @@ func (a *AuthService) LoginUser(
 	err := validateLogin(login)
 	if err != nil {
 		return nil, err
+	}
+
+	if err := validatePassword(password); err != nil {
+		return nil, domain.ErrInvalidCredentials
 	}
 
 	user, err := a.repo.LoginUser(ctx, login, password, userIdentify)
@@ -133,6 +141,14 @@ func (a *AuthService) NewTokenUser(
 func validateLogin(login string) error {
 	if strings.TrimSpace(login) == "" || len(login) > 20 {
 		return domain.ErrInvalidLogin
+	}
+
+	return nil
+}
+
+func validatePassword(password string) error {
+	if strings.TrimSpace(password) == "" || len(password) > 72 {
+		return domain.ErrInvalidPassword
 	}
 
 	return nil

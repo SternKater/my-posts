@@ -66,6 +66,10 @@ func (s *PostService) ListPosts(
 		return nil, domain.ErrInvalidPagination
 	}
 
+	if page == 0 {
+		page = 1
+	}
+
 	if size == 0 {
 		size = s.defaultPageSize
 	}
