@@ -3,6 +3,7 @@ package tokens
 import (
 	"context"
 	"errors"
+	"fmt"
 	"my-post/internal/domain"
 	"strings"
 	"time"
@@ -37,7 +38,7 @@ func (t *TokenManager) JWTByUserID(id int64) (string, error) {
 	)
 	jwtToken, err := token.SignedString(t.jwtSecret)
 	if err != nil {
-		return "", domain.ErrInternal
+		return "", fmt.Errorf("sign access token: %w: %v", domain.ErrInternal, err)
 	}
 
 	return jwtToken, err

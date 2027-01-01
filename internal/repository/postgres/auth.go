@@ -3,9 +3,9 @@ package postgres
 import (
 	"context"
 	"errors"
-	"strings"
-
+	"fmt"
 	"my-post/internal/domain"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,7 +25,7 @@ func (r *AuthRepository) CreateUser(
 	login, passwordHash, userIdentify string,
 ) (*domain.Auth, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -46,9 +46,10 @@ func (r *AuthRepository) CreateUser(
 
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, ctxErr
+			return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return nil, domain.ErrInternal
+
+		return nil, fmt.Errorf("create user: %w: %v", domain.ErrInternal, err)
 	}
 
 	return &domain.Auth{
@@ -62,7 +63,7 @@ func (r *AuthRepository) LoginUser(
 	login, password, userIdentify string,
 ) (*domain.Auth, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 	if strings.TrimSpace(login) == "" ||
 		strings.TrimSpace(password) == "" ||
@@ -86,7 +87,7 @@ func (r *AuthRepository) LoginUser(
 		return nil, domain.ErrInvalidCredentials
 	}
 	if err != nil {
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("login user: query user: %w: %v", domain.ErrInternal, err)
 	}
 
 	err = bcrypt.CompareHashAndPassword(
@@ -95,14 +96,14 @@ func (r *AuthRepository) LoginUser(
 	)
 
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
+		return nil, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 	}
 
 	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
 		return nil, domain.ErrInvalidCredentials
 	}
 	if err != nil {
-		return nil, domain.ErrInternal
+		return nil, fmt.Errorf("login user: compare password hash: %w: %v", domain.ErrInternal, err)
 	}
 
 	return &domain.Auth{
@@ -131,7 +132,7 @@ func (r *AuthRepository) SaveRefreshToken(
 	token domain.AuthRefreshToken,
 ) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -158,10 +159,10 @@ func (r *AuthRepository) SaveRefreshToken(
 	)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
 
-		return domain.ErrInternal
+		return fmt.Errorf("save refresh token: %w: %v", domain.ErrInternal, err)
 	}
 
 	if result.RowsAffected() == 0 {
@@ -176,7 +177,7 @@ func (r *AuthRepository) DeleteUser(
 	userID int64,
 ) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	tx, err := r.pool.BeginTx(ctx, pgx.TxOptions{
@@ -184,9 +185,9 @@ func (r *AuthRepository) DeleteUser(
 	})
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return domain.ErrInternal
+		return fmt.Errorf("delete user: begin transaction: %w: %v", domain.ErrInternal, err)
 	}
 	defer tx.Rollback(ctx)
 
@@ -200,9 +201,9 @@ func (r *AuthRepository) DeleteUser(
 	result, err := tx.Exec(ctx, query, userID)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return domain.ErrInternal
+		return fmt.Errorf("delete user: mark deleted: %w: %v", domain.ErrInternal, err)
 	}
 
 	if result.RowsAffected() == 0 {
@@ -217,16 +218,16 @@ func (r *AuthRepository) DeleteUser(
 	_, err = tx.Exec(ctx, deleteTokensQuery, userID)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return domain.ErrInternal
+		return fmt.Errorf("delete user: delete refresh tokens: %w: %v", domain.ErrInternal, err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
+			return fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return domain.ErrInternal
+		return fmt.Errorf("delete user: commit transaction: %w: %v", domain.ErrInternal, err)
 	}
 
 	return nil
@@ -237,7 +238,7 @@ func (r *AuthRepository) IsUserActive(
 	userID int64,
 ) (bool, error) {
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return false, fmt.Errorf("context: %w: %v", domain.ErrInternal, err)
 	}
 
 	const query = `
@@ -255,9 +256,9 @@ func (r *AuthRepository) IsUserActive(
 		Scan(&active)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return false, ctxErr
+			return false, fmt.Errorf("context: %w: %v", domain.ErrInternal, ctxErr)
 		}
-		return false, domain.ErrInternal
+		return false, fmt.Errorf("check user active: %w: %v", domain.ErrInternal, err)
 	}
 
 	return active, nil
