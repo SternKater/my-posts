@@ -2,6 +2,7 @@ package interceptors
 
 import (
 	"context"
+	"log"
 	"my-post/pkg/auth"
 	"strings"
 	"time"
@@ -66,6 +67,7 @@ func (u *UnaryBruteForceLimiterInterceptor) UnaryServerInterceptor(ctx context.C
 	key := "brute:login:v2:" + login
 	id, allowed, err := u.window.reserve(ctx, key)
 	if err != nil {
+		log.Printf("brute-force limiter: %v", err)
 		return nil, status.Error(codes.Unavailable, "Brute-force limiter unavailable")
 	}
 	if !allowed {
@@ -78,8 +80,11 @@ func (u *UnaryBruteForceLimiterInterceptor) UnaryServerInterceptor(ctx context.C
 		// A cancelled RPC must not prevent the refund of an infrastructure error.
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.cleanupTimeout)
 		defer cancel()
-		if releaseErr := u.window.rdb.ZRem(cleanupCtx, key, id).Err(); releaseErr != nil && err == nil {
-			return nil, status.Error(codes.Unavailable, "Brute-force limiter unavailable")
+		if releaseErr := u.window.rdb.ZRem(cleanupCtx, key, id).Err(); releaseErr != nil {
+			log.Printf("release authentication attempt: %v", releaseErr)
+			if err == nil {
+				return nil, status.Error(codes.Unavailable, "Brute-force limiter unavailable")
+			}
 		}
 	}
 	return resp, err

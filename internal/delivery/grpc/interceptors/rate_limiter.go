@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"log"
 	"net"
 	"os"
 	"time"
@@ -46,6 +47,7 @@ func (u *UnaryRateLimiterInterceptor) UnaryServerInterceptor(ctx context.Context
 
 	allowed, err := u.Allow(ctx, clientIP)
 	if err != nil {
+		log.Printf("rate limiter: %v", err)
 		return nil, status.Error(codes.Unavailable, "Rate limiter unavailable")
 	}
 

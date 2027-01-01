@@ -6,7 +6,7 @@ CREATE TABLE users (
 );
 
 CREATE UNIQUE INDEX idx_users_login_lower
-    ON users (lower(login));
+    ON users ((lower(login)));
 
 CREATE TABLE refresh_tokens (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

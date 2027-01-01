@@ -3,6 +3,7 @@ package interceptors
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 
 	"my-post/internal/domain"
@@ -105,6 +106,7 @@ func (u *UnaryTokenInterceptor) UnaryServerInterceptor(
 			"Token in stop-list",
 		)
 	case !errors.Is(err, redis.Nil):
+		log.Printf("token stoplist: %v", err)
 		return nil, status.Error(
 			codes.Unavailable,
 			"Token stop-list unavailable",
@@ -113,9 +115,9 @@ func (u *UnaryTokenInterceptor) UnaryServerInterceptor(
 
 	active, err := u.users.IsUserActive(ctx, claims.UserID)
 	if err != nil {
-		if errors.Is(err, context.Canceled) ||
-			errors.Is(err, context.DeadlineExceeded) {
-			return nil, status.FromContextError(err).Err()
+		log.Printf("check active user: %v", err)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, status.FromContextError(ctxErr).Err()
 		}
 
 		return nil, status.Error(
