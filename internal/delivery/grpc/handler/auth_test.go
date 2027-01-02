@@ -141,20 +141,26 @@ func TestAuthHandlerSignUp_Errors(t *testing.T) {
 	tests := []struct {
 		name       string
 		serviceErr error
-		wantErr    error
+		wantCode   codes.Code
+		wantMsg    string
 	}{
 		{
 			name:       "неверные данные",
 			serviceErr: domain.ErrInvalidCredentials,
+			wantCode:   codes.Unauthenticated,
+			wantMsg:    domain.ErrInvalidCredentials.Error(),
 		},
 		{
 			name:       "обёрнутая ошибка данных",
 			serviceErr: fmt.Errorf("create: %w", domain.ErrInvalidCredentials),
+			wantCode:   codes.Unauthenticated,
+			wantMsg:    domain.ErrInvalidCredentials.Error(),
 		},
 		{
 			name:       "логин занят",
 			serviceErr: fmt.Errorf("create: %w", domain.ErrUserAlreadyExists),
-			wantErr:    domain.ErrUserAlreadyExists,
+			wantCode:   codes.AlreadyExists,
+			wantMsg:    domain.ErrUserAlreadyExists.Error(),
 		},
 	}
 	for _, tt := range tests {
@@ -166,11 +172,7 @@ func TestAuthHandlerSignUp_Errors(t *testing.T) {
 			if got != nil {
 				t.Errorf("got response %v, want nil", got)
 			}
-			if tt.wantErr == nil {
-				authHandlerStatus(t, err, codes.Unauthenticated, domain.ErrInvalidCredentials.Error())
-			} else if !errors.Is(err, tt.wantErr) {
-				t.Errorf("got %v, want %v", err, tt.wantErr)
-			}
+			authHandlerStatus(t, err, tt.wantCode, tt.wantMsg)
 		})
 	}
 }
@@ -179,20 +181,26 @@ func TestAuthHandlerSignIn_Errors(t *testing.T) {
 	tests := []struct {
 		name       string
 		serviceErr error
-		wantErr    error
+		wantCode   codes.Code
+		wantMsg    string
 	}{
 		{
 			name:       "неверные данные",
 			serviceErr: domain.ErrInvalidCredentials,
+			wantCode:   codes.Unauthenticated,
+			wantMsg:    "invalid login or password",
 		},
 		{
 			name:       "обёрнутая ошибка данных",
 			serviceErr: fmt.Errorf("login: %w", domain.ErrInvalidCredentials),
+			wantCode:   codes.Unauthenticated,
+			wantMsg:    "invalid login or password",
 		},
 		{
 			name:       "сбой сервиса",
 			serviceErr: fmt.Errorf("login: %w", domain.ErrInternal),
-			wantErr:    domain.ErrInternal,
+			wantCode:   codes.Internal,
+			wantMsg:    domain.ErrInternal.Error(),
 		},
 	}
 	for _, tt := range tests {
@@ -204,11 +212,7 @@ func TestAuthHandlerSignIn_Errors(t *testing.T) {
 			if got != nil {
 				t.Errorf("got response %v, want nil", got)
 			}
-			if tt.wantErr == nil {
-				authHandlerStatus(t, err, codes.Unauthenticated, "invalid login or password")
-			} else if !errors.Is(err, tt.wantErr) {
-				t.Errorf("got %v, want %v", err, tt.wantErr)
-			}
+			authHandlerStatus(t, err, tt.wantCode, tt.wantMsg)
 		})
 	}
 }
@@ -271,6 +275,7 @@ func TestAuthHandlerDeleteUser_ContextID(t *testing.T) {
 func TestAuthHandlerDeleteUser_Errors(t *testing.T) {
 	tests := []struct {
 		name       string
+		ctxErr     error
 		serviceErr error
 		wantCode   codes.Code
 		wantMsg    string
@@ -283,15 +288,23 @@ func TestAuthHandlerDeleteUser_Errors(t *testing.T) {
 		},
 		{
 			name:       "отмена контекста",
-			serviceErr: context.Canceled,
+			ctxErr:     context.Canceled,
+			serviceErr: domain.ErrInternal,
 			wantCode:   codes.Canceled,
 			wantMsg:    context.Canceled.Error(),
 		},
 		{
 			name:       "истёк срок",
-			serviceErr: fmt.Errorf("delete: %w", context.DeadlineExceeded),
+			ctxErr:     context.DeadlineExceeded,
+			serviceErr: domain.ErrInternal,
 			wantCode:   codes.DeadlineExceeded,
-			wantMsg:    "delete: context deadline exceeded",
+			wantMsg:    context.DeadlineExceeded.Error(),
+		},
+		{
+			name:       "таймаут сервиса при активном запросе",
+			serviceErr: fmt.Errorf("delete: %w", context.DeadlineExceeded),
+			wantCode:   codes.Internal,
+			wantMsg:    domain.ErrInternal.Error(),
 		},
 		{
 			name:       "скрывает детали сбоя",
@@ -302,10 +315,15 @@ func TestAuthHandlerDeleteUser_Errors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.WithValue(t.Context(), domain.UserIDKey, int64(42)))
-			defer cancel()
-			if tt.serviceErr == context.Canceled {
+			ctx := context.WithValue(t.Context(), domain.UserIDKey, int64(42))
+			var cancel context.CancelFunc
+			switch tt.ctxErr {
+			case context.Canceled:
+				ctx, cancel = context.WithCancel(ctx)
 				cancel()
+			case context.DeadlineExceeded:
+				ctx, cancel = context.WithTimeout(ctx, 0)
+				defer cancel()
 			}
 			calls := 0
 			h := handler.NewAuthHandler(&authHandlerService{
@@ -316,9 +334,6 @@ func TestAuthHandlerDeleteUser_Errors(t *testing.T) {
 					}
 					if id != 42 {
 						t.Errorf("got ID %d, want 42", id)
-					}
-					if tt.serviceErr == context.Canceled {
-						return gotCtx.Err()
 					}
 					return tt.serviceErr
 				},

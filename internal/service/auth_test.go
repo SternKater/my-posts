@@ -117,10 +117,17 @@ func TestAuthService_Validation(t *testing.T) {
 	}
 }
 
-func TestAuthService_CreateUserHashError(t *testing.T) {
+func TestAuthService_CreateUserPasswordTooLong(t *testing.T) {
 	svc := service.NewAuthService(&authSvcRepo{}, &authSvcTokens{}, time.Hour, bcrypt.MinCost)
 
 	got, err := svc.CreateUser(t.Context(), "alice", strings.Repeat("p", 73), "phone")
+	authSvcCheckError(t, got, err, domain.ErrInvalidPassword)
+}
+
+func TestAuthService_CreateUserHashError(t *testing.T) {
+	svc := service.NewAuthService(&authSvcRepo{}, &authSvcTokens{}, time.Hour, bcrypt.MaxCost+1)
+
+	got, err := svc.CreateUser(t.Context(), "alice", "secret", "phone")
 	authSvcCheckError(t, got, err, domain.ErrInternal)
 }
 

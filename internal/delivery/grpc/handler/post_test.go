@@ -2,7 +2,6 @@ package handler_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -293,6 +292,19 @@ func TestPostHandler_UserIDValidation(t *testing.T) {
 	}
 }
 
+func postHandlerCheckServiceError[T any](t *testing.T, got *T, err error, wantCode codes.Code, wantMsg string) {
+	t.Helper()
+	if got != nil {
+		t.Errorf("got response %v, want nil", got)
+	}
+	if status.Code(err) != wantCode {
+		t.Fatalf("got %v, want code %v", err, wantCode)
+	}
+	if msg := status.Convert(err).Message(); msg != wantMsg {
+		t.Errorf("got message %q, want %q", msg, wantMsg)
+	}
+}
+
 func TestPostHandlerListPosts_ServiceError(t *testing.T) {
 	h, s := postHandlerSetup(t, 7)
 	s.list = func(page, size int32) ([]domain.Post, error) {
@@ -303,9 +315,7 @@ func TestPostHandlerListPosts_ServiceError(t *testing.T) {
 	}
 
 	got, err := h.ListPosts(s.ctx, &posts.ListPostsRequest{Page: -1, Size: 10})
-	if !errors.Is(err, domain.ErrInvalidPagination) || got != nil {
-		t.Errorf("got (%v, %v), want (nil, ErrInvalidPagination)", got, err)
-	}
+	postHandlerCheckServiceError(t, got, err, codes.InvalidArgument, domain.ErrInvalidPagination.Error())
 }
 
 func TestPostHandlerGetPost_ServiceError(t *testing.T) {
@@ -318,9 +328,7 @@ func TestPostHandlerGetPost_ServiceError(t *testing.T) {
 	}
 
 	got, err := h.GetPost(s.ctx, &posts.GetPostRequest{PostId: "missing"})
-	if !errors.Is(err, domain.ErrPostNotFound) || got != nil {
-		t.Errorf("got (%v, %v), want (nil, ErrPostNotFound)", got, err)
-	}
+	postHandlerCheckServiceError(t, got, err, codes.NotFound, domain.ErrPostNotFound.Error())
 }
 
 func TestPostHandlerCreatePost_ServiceError(t *testing.T) {
@@ -333,9 +341,7 @@ func TestPostHandlerCreatePost_ServiceError(t *testing.T) {
 	}
 
 	got, err := h.CreatePost(s.ctx, &posts.CreatePostRequest{Title: " ", Body: "B"})
-	if !errors.Is(err, domain.ErrInvalidPost) || got != nil {
-		t.Errorf("got (%v, %v), want (nil, ErrInvalidPost)", got, err)
-	}
+	postHandlerCheckServiceError(t, got, err, codes.InvalidArgument, domain.ErrInvalidPost.Error())
 }
 
 func TestPostHandlerUpdatePost_ServiceError(t *testing.T) {
@@ -348,22 +354,41 @@ func TestPostHandlerUpdatePost_ServiceError(t *testing.T) {
 	}
 
 	got, err := h.UpdatePost(s.ctx, &posts.UpdatePostRequest{PostId: "p1", Title: "A", Body: "B"})
-	if !errors.Is(err, domain.ErrPostForbidden) || got != nil {
-		t.Errorf("got (%v, %v), want (nil, ErrPostForbidden)", got, err)
-	}
+	postHandlerCheckServiceError(t, got, err, codes.PermissionDenied, domain.ErrPostForbidden.Error())
 }
 
 func TestPostHandlerDeletePost_ServiceError(t *testing.T) {
-	h, s := postHandlerSetup(t, 7)
-	s.delete = func(id string) error {
-		if id != "p1" {
-			t.Errorf("got id %q, want p1", id)
-		}
-		return status.Error(codes.PermissionDenied, "forbidden")
+	tests := []struct {
+		name       string
+		serviceErr error
+		wantCode   codes.Code
+		wantMsg    string
+	}{
+		{
+			name:       "нет прав",
+			serviceErr: fmt.Errorf("delete: %w", domain.ErrPostForbidden),
+			wantCode:   codes.PermissionDenied,
+			wantMsg:    domain.ErrPostForbidden.Error(),
+		},
+		{
+			name:       "скрывает статус зависимости",
+			serviceErr: status.Error(codes.PermissionDenied, "forbidden"),
+			wantCode:   codes.Internal,
+			wantMsg:    domain.ErrInternal.Error(),
+		},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h, s := postHandlerSetup(t, 7)
+			s.delete = func(id string) error {
+				if id != "p1" {
+					t.Errorf("got id %q, want p1", id)
+				}
+				return tt.serviceErr
+			}
 
-	got, err := h.DeletePost(s.ctx, &posts.DeletePostRequest{PostId: "p1"})
-	if status.Code(err) != codes.PermissionDenied || got != nil {
-		t.Errorf("got (%v, %v), want (nil, PermissionDenied)", got, err)
+			got, err := h.DeletePost(s.ctx, &posts.DeletePostRequest{PostId: "p1"})
+			postHandlerCheckServiceError(t, got, err, tt.wantCode, tt.wantMsg)
+		})
 	}
 }

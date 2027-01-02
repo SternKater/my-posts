@@ -133,6 +133,10 @@ func authInterceptorReject(t *testing.T, u *interceptors.UnaryTokenInterceptor, 
 	})
 	if status.Code(err) != want {
 		t.Errorf("got %v, want %v", err, want)
+	} else if want == codes.Internal {
+		if msg := status.Convert(err).Message(); msg != domain.ErrInternal.Error() {
+			t.Errorf("got message %q, want %q", msg, domain.ErrInternal.Error())
+		}
 	}
 	if got != nil {
 		t.Errorf("got response %v, want nil", got)
@@ -214,26 +218,66 @@ func TestUnaryTokenInterceptor_StopList(t *testing.T) {
 	}
 }
 
+// Управляем моментом отмены и истечения срока после проверки Redis без таймеров.
+type authInterceptorRequestContext struct{ context.Context }
+
+func (c authInterceptorRequestContext) Err() error {
+	return context.Cause(c.Context)
+}
+
 func TestUnaryTokenInterceptor_UserRejection(t *testing.T) {
 	tests := []struct {
-		name string
-		err  error
-		want codes.Code
+		name   string
+		err    error
+		ctxErr error
+		want   codes.Code
 	}{
-		{name: "неактивен", want: codes.Unauthenticated},
-		{name: "сбой репозитория", err: errors.New("db failure"), want: codes.Internal},
-		{name: "отмена", err: fmt.Errorf("users: %w", context.Canceled), want: codes.Canceled},
-		{name: "таймаут", err: fmt.Errorf("users: %w", context.DeadlineExceeded), want: codes.DeadlineExceeded},
+		{
+			name: "неактивен",
+			want: codes.Unauthenticated,
+		},
+		{
+			name: "сбой репозитория",
+			err:  errors.New("db failure"),
+			want: codes.Internal,
+		},
+		{
+			name:   "отмена",
+			err:    domain.ErrInternal,
+			ctxErr: context.Canceled,
+			want:   codes.Canceled,
+		},
+		{
+			name:   "таймаут",
+			err:    domain.ErrInternal,
+			ctxErr: context.DeadlineExceeded,
+			want:   codes.DeadlineExceeded,
+		},
+		{
+			name: "отмена в репозитории при активном запросе",
+			err:  fmt.Errorf("users: %w", context.Canceled),
+			want: codes.Internal,
+		},
+		{
+			name: "таймаут репозитория при активном запросе",
+			err:  fmt.Errorf("users: %w", context.DeadlineExceeded),
+			want: codes.Internal,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			token := authInterceptorToken(t, jwt.SigningMethodHS256, authInterceptorSecret, 42, time.Now().Add(time.Hour))
-			ctx := metadata.NewIncomingContext(t.Context(), metadata.Pairs("authorization", "Bearer "+token))
+			base, cancel := context.WithCancelCause(t.Context())
+			defer cancel(nil)
+			ctx := metadata.NewIncomingContext(authInterceptorRequestContext{base}, metadata.Pairs("authorization", "Bearer "+token))
 			calls := 0
 			u, _ := authInterceptorSetup(t, authInterceptorUsers{active: func(c context.Context, id int64) (bool, error) {
 				calls++
 				if c != ctx || id != 42 {
 					t.Errorf("IsUserActive: исходный контекст=%t, id=%d, want true, 42", c == ctx, id)
+				}
+				if tt.ctxErr != nil {
+					cancel(tt.ctxErr)
 				}
 				return false, tt.err
 			}})
