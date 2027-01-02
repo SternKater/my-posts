@@ -7,11 +7,13 @@ import (
 	"log"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 )
@@ -35,14 +37,9 @@ func NewUnaryRateLimiterInterceptor(r *redis.Client, l int, w int, s string, scr
 }
 
 func (u *UnaryRateLimiterInterceptor) UnaryServerInterceptor(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
-	p, ok := peer.FromContext(ctx)
-	if !ok || p.Addr == nil {
-		return nil, status.Error(codes.Internal, "Failed to get peer info")
-	}
-
-	clientIP, _, err := net.SplitHostPort(p.Addr.String())
-	if err != nil {
-		clientIP = p.Addr.String()
+	clientIP := extractClientIP(ctx)
+	if clientIP == "" {
+		return nil, status.Error(codes.Internal, "Failed to get client IP")
 	}
 
 	allowed, err := u.Allow(ctx, clientIP)
@@ -117,4 +114,26 @@ func (w *slidingWindow) reserve(ctx context.Context, key string) (string, bool, 
 		id,
 	).Int64()
 	return id, result == 1, err
+}
+
+func extractClientIP(ctx context.Context) string {
+	// whether it comes from gRPC
+	if md, ok := metadata.FromIncomingContext(ctx); ok {
+		if xff := md.Get("x-forwarded-for"); len(xff) > 0 && xff[0] != "" {
+			// parse queue
+			parts := strings.Split(xff[0], ",")
+			return strings.TrimSpace(parts[0])
+		}
+	}
+
+	// no headers so it's just gprc
+	p, ok := peer.FromContext(ctx)
+	if !ok || p.Addr == nil {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(p.Addr.String())
+	if err != nil {
+		return p.Addr.String()
+	}
+	return host
 }

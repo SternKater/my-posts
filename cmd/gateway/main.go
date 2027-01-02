@@ -4,9 +4,11 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"my-post/internal/config"
 	"my-post/internal/delivery/grpc/handler"
@@ -17,9 +19,11 @@ import (
 	"my-post/pkg/auth"
 	posts "my-post/pkg/post"
 
+	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -128,8 +132,37 @@ func main() {
 		}
 	}()
 
+	gwMux := runtime.NewServeMux()
+	dialOpts := []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+
+	if err := auth.RegisterAuthServiceHandlerFromEndpoint(ctx, gwMux, grpcAddr, dialOpts); err != nil {
+		log.Fatalf("[GATEWAY]: Failed to register auth gateway: %v", err)
+	}
+	if err := posts.RegisterPostServiceHandlerFromEndpoint(ctx, gwMux, grpcAddr, dialOpts); err != nil {
+		log.Fatalf("[GATEWAY]: Failed to register post gateway: %v", err)
+	}
+
+	httpAddr := cfg.HTTPAddr
+	httpServer := &http.Server{
+		Addr:    httpAddr,
+		Handler: gwMux,
+	}
+
+	go func() {
+		log.Printf("🌐[HTTP]: HTTP gateway is started on %s", httpAddr)
+		if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("[HTTP]: Failed to serve: %v", err)
+		}
+	}()
+
 	<-ctx.Done()
 	log.Println("🛑[SERVER]: Shutdown signal received. Stopping gracefully...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Printf("[HTTP]: Shutdown error: %v", err)
+	}
 
 	grpcServer.GracefulStop()
 

@@ -34,6 +34,7 @@ type Config struct {
 	PostMaxPageSize     int
 
 	GRPCAddr string
+	HTTPAddr string
 }
 
 func Load() (*Config, error) {
@@ -137,6 +138,10 @@ func Load() (*Config, error) {
 
 	// Server
 	cfg.GRPCAddr, err = requiredEnv("GRPC_ADDR")
+	if err != nil {
+		return nil, err
+	}
+	cfg.HTTPAddr, err = requiredEnv("HTTP_ADDR")
 	if err != nil {
 		return nil, err
 	}

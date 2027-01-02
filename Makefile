@@ -10,7 +10,7 @@ PROTO_DIR=api/proto
 PKG_DIR=pkg
 
 # find all .protos
-PROTO_FILES=$(shell find ./$(PROTO_DIR) -name "*.proto")
+PROTO_FILES=$(shell find ./$(PROTO_DIR) -path ./$(PROTO_DIR)/google -prune -o -name "*.proto" -print)
 
 .PHONY: run gen-proto docker-up docker-down migrate-create migrate-up migrate-down migrate-rollback migrate-version
 
@@ -19,17 +19,26 @@ run:
 	go run ./cmd/gateway/main.go
 
 # --- gRPC gen ---
+# Ищем только наши .proto, игнорируя google/api
+
+SWAGGER_DIR=docs/swagger
+
 gen-proto:
 	@echo "🔄 Start..."
-	mkdir -p $(PKG_DIR)
+	mkdir -p $(PKG_DIR) $(SWAGGER_DIR)
+	protoc --proto_path=$(PROTO_DIR) \
+	       --openapiv2_out=$(SWAGGER_DIR) \
+	       --openapiv2_opt=allow_merge=true,merge_file_name=api \
+	       $(PROTO_FILES)
 	@for file in $(PROTO_FILES); do \
 		echo "📦 Compile $$file..."; \
 		protoc --proto_path=$(PROTO_DIR) \
 		       --go_out=$(PKG_DIR) --go_opt=paths=source_relative \
 		       --go-grpc_out=$(PKG_DIR) --go-grpc_opt=paths=source_relative \
+		       --grpc-gateway_out=$(PKG_DIR) --grpc-gateway_opt=paths=source_relative \
 		       $$file; \
 	done
-	@echo "✅ Done! All files in /$(PKG_DIR)"
+	@echo "✅ Done!"
 
 # start all services
 docker-up:

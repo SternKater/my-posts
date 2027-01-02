@@ -4,6 +4,7 @@ package posts;
 
 option go_package = "my-post/pkg/post;posts";
 import "google/protobuf/timestamp.proto";
+import "google/api/annotations.proto";
 
 message Post {
   string id = 1;
@@ -57,9 +58,31 @@ message DeletePostRequest {
 message DeletePostResponse {}
 
 service PostService {
-  rpc ListPosts (ListPostsRequest) returns (ListPostsResponse);
-  rpc GetPost (GetPostRequest) returns (GetPostResponse);
-  rpc CreatePost (CreatePostRequest) returns (CreatePostResponse);
-  rpc UpdatePost (UpdatePostRequest) returns (UpdatePostResponse);
-  rpc DeletePost (DeletePostRequest) returns (DeletePostResponse);
+  rpc ListPosts (ListPostsRequest) returns (ListPostsResponse) {
+    option (google.api.http) = {
+      get: "/v1/posts" // ?page=1&size=20 автоматически смаппятся в поля запроса
+    };
+  }
+  rpc GetPost (GetPostRequest) returns (GetPostResponse) {
+    option (google.api.http) = {
+      get: "/v1/posts/{post_id}" // {post_id} возьмётся из URL
+    };
+  }
+  rpc CreatePost (CreatePostRequest) returns (CreatePostResponse) {
+    option (google.api.http) = {
+      post: "/v1/posts"
+      body: "*"
+    };
+  }
+  rpc UpdatePost (UpdatePostRequest) returns (UpdatePostResponse) {
+    option (google.api.http) = {
+      put: "/v1/posts/{post_id}"
+      body: "*"
+    };
+  }
+  rpc DeletePost (DeletePostRequest) returns (DeletePostResponse) {
+    option (google.api.http) = {
+      delete: "/v1/posts/{post_id}"
+    };
+  }
 }

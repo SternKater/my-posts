@@ -7,6 +7,7 @@
 package posts
 
 import (
+	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -574,7 +575,7 @@ var File_post_post_proto protoreflect.FileDescriptor
 
 const file_post_post_proto_rawDesc = "" +
 	"\n" +
-	"\x0fpost/post.proto\x12\x05posts\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd3\x01\n" +
+	"\x0fpost/post.proto\x12\x05posts\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/api/annotations.proto\"\xd3\x01\n" +
 	"\x04Post\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -606,16 +607,16 @@ const file_post_post_proto_rawDesc = "" +
 	"\x04post\x18\x01 \x01(\v2\v.posts.PostR\x04post\",\n" +
 	"\x11DeletePostRequest\x12\x17\n" +
 	"\apost_id\x18\x01 \x01(\tR\x06postId\"\x14\n" +
-	"\x12DeletePostResponse2\xd0\x02\n" +
-	"\vPostService\x12>\n" +
-	"\tListPosts\x12\x17.posts.ListPostsRequest\x1a\x18.posts.ListPostsResponse\x128\n" +
-	"\aGetPost\x12\x15.posts.GetPostRequest\x1a\x16.posts.GetPostResponse\x12A\n" +
+	"\x12DeletePostResponse2\xd3\x03\n" +
+	"\vPostService\x12Q\n" +
+	"\tListPosts\x12\x17.posts.ListPostsRequest\x1a\x18.posts.ListPostsResponse\"\x11\x82\xd3\xe4\x93\x02\v\x12\t/v1/posts\x12U\n" +
+	"\aGetPost\x12\x15.posts.GetPostRequest\x1a\x16.posts.GetPostResponse\"\x1b\x82\xd3\xe4\x93\x02\x15\x12\x13/v1/posts/{post_id}\x12W\n" +
 	"\n" +
-	"CreatePost\x12\x18.posts.CreatePostRequest\x1a\x19.posts.CreatePostResponse\x12A\n" +
+	"CreatePost\x12\x18.posts.CreatePostRequest\x1a\x19.posts.CreatePostResponse\"\x14\x82\xd3\xe4\x93\x02\x0e:\x01*\"\t/v1/posts\x12a\n" +
 	"\n" +
-	"UpdatePost\x12\x18.posts.UpdatePostRequest\x1a\x19.posts.UpdatePostResponse\x12A\n" +
+	"UpdatePost\x12\x18.posts.UpdatePostRequest\x1a\x19.posts.UpdatePostResponse\"\x1e\x82\xd3\xe4\x93\x02\x18:\x01*\x1a\x13/v1/posts/{post_id}\x12^\n" +
 	"\n" +
-	"DeletePost\x12\x18.posts.DeletePostRequest\x1a\x19.posts.DeletePostResponseB\x18Z\x16my-post/pkg/post;postsb\x06proto3"
+	"DeletePost\x12\x18.posts.DeletePostRequest\x1a\x19.posts.DeletePostResponse\"\x1b\x82\xd3\xe4\x93\x02\x15*\x13/v1/posts/{post_id}B\x18Z\x16my-post/pkg/post;postsb\x06proto3"
 
 var (
 	file_post_post_proto_rawDescOnce sync.Once
