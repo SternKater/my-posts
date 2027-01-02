@@ -23,10 +23,11 @@ type Config struct {
 	BruteForceWindowSeconds  int
 	BruteForceCleanupTimeout time.Duration
 
-	JWTSecret           string
-	AuthAccessTokenTTL  time.Duration
-	AuthRefreshTokenTTL time.Duration
-	AuthBcryptCost      int
+	JWTSecret                   string
+	AuthAccessTokenTTL          time.Duration
+	AuthRefreshTokenTTL         time.Duration
+	AuthRefreshTokenGracePeriod time.Duration
+	AuthBcryptCost              int
 
 	PostgresConnStr string
 
@@ -98,6 +99,14 @@ func Load() (*Config, error) {
 	cfg.AuthRefreshTokenTTL, err = requiredEnvDuration("AUTH_REFRESH_TOKEN_TTL")
 	if err != nil {
 		return nil, err
+	}
+
+	cfg.AuthRefreshTokenGracePeriod, err = requiredEnvDuration("AUTH_REFRESH_TOKEN_GRACE_PERIOD")
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AuthRefreshTokenGracePeriod < 5*time.Second || cfg.AuthRefreshTokenGracePeriod > 10*time.Second {
+		return nil, errors.New("[CONFIG]: AUTH_REFRESH_TOKEN_GRACE_PERIOD must be between 5s and 10s")
 	}
 
 	cfg.AuthBcryptCost, err = requiredEnvInt("AUTH_BCRYPT_COST")

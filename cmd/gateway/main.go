@@ -14,6 +14,7 @@ import (
 	"my-post/internal/delivery/grpc/handler"
 	"my-post/internal/delivery/grpc/interceptors"
 	"my-post/internal/repository/postgres"
+	redisrepo "my-post/internal/repository/redis"
 	"my-post/internal/service"
 	"my-post/internal/tokens"
 	"my-post/pkg/auth"
@@ -37,7 +38,10 @@ func main() {
 
 	// Redis
 	redisConnStr := cfg.RedisConnStr
-	rdb := redis.NewClient(&redis.Options{Addr: redisConnStr})
+	rdb := redis.NewClient(&redis.Options{
+		Addr:                  redisConnStr,
+		ContextTimeoutEnabled: true,
+	})
 	if err := rdb.Ping(ctx).Err(); err != nil {
 		log.Fatalf("[SERVER]: Failed to ping Redis: %v", err)
 	}
@@ -68,6 +72,7 @@ func main() {
 	defer postgresPool.Close()
 
 	authRepository := postgres.NewAuthRepository(postgresPool)
+	authRedisRepository := redisrepo.NewAuthRepository(rdb)
 
 	// BruteForce Limit check
 	bruteForceLimit := cfg.BruteForceLimit
@@ -86,8 +91,8 @@ func main() {
 	accessTokenTTL := cfg.AuthAccessTokenTTL
 
 	tkMgr := tokens.NewTokenManager([]byte(jwtSecret), accessTokenTTL)
-	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptor(rdb, jwtSecret, tkMgr, authRepository)
-
+	accessTokenService := service.NewAccessTokenService(authRepository.IsSessionActive, authRedisRepository)
+	tokenInterceptor, err := interceptors.NewUnaryTokenInterceptorWithService(jwtSecret, accessTokenService)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -100,12 +105,15 @@ func main() {
 		),
 	)
 
-	// handler
-	// repository in service
+	// Auth
 	refreshTokenTTL := cfg.AuthRefreshTokenTTL
+	refreshTokenGracePeriod := cfg.AuthRefreshTokenGracePeriod
 	bcryptCost := cfg.AuthBcryptCost
 
-	authService := service.NewAuthService(authRepository, tkMgr, refreshTokenTTL, bcryptCost)
+	authService := service.NewAuthServiceWithRedis(
+		authRepository, tkMgr, authRedisRepository,
+		refreshTokenTTL, refreshTokenGracePeriod, bcryptCost,
+	)
 	authHandler := handler.NewAuthHandler(authService)
 
 	auth.RegisterAuthServiceServer(grpcServer, authHandler)

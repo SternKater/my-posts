@@ -18,3 +18,10 @@ type AuthRefreshToken struct {
 	ExpiresAt          time.Time
 	UsedAt             *time.Time // NULL is default value in table
 }
+
+type AuthAccessToken struct {
+	UserID         int64
+	RefreshTokenID int64
+	TokenValue     string
+	ExpiresAt      time.Time
+}

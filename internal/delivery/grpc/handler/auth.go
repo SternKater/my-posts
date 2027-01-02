@@ -25,7 +25,7 @@ type AuthServiceInterface interface {
 
 	LogoutUser(
 		ctx context.Context,
-		userId int64,
+		userID int64,
 		userIdentify string,
 	) error
 
@@ -62,6 +62,8 @@ func (a *AuthHandler) SignUp(
 
 	if err != nil {
 		switch {
+		case errors.Is(err, domain.ErrInvalidUserIdentify):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidUserIdentify.Error())
 		case errors.Is(err, domain.ErrInvalidLogin):
 			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidLogin.Error())
 		case errors.Is(err, domain.ErrUserAlreadyExists):
@@ -96,6 +98,8 @@ func (a *AuthHandler) SignIn(
 	)
 	if err != nil {
 		switch {
+		case errors.Is(err, domain.ErrInvalidUserIdentify):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidUserIdentify.Error())
 		case errors.Is(err, domain.ErrInvalidLogin):
 			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidLogin.Error())
 		case errors.Is(err, domain.ErrInvalidCredentials):
@@ -116,23 +120,71 @@ func (a *AuthHandler) SignIn(
 }
 
 func (a *AuthHandler) SignOut(
-	context.Context,
-	*auth.SignOutRequest,
+	ctx context.Context,
+	req *auth.SignOutRequest,
 ) (*auth.SignOutResponse, error) {
-	return nil, status.Error(
-		codes.Unimplemented,
-		"Mock sign out is not implemented",
+	userID, err := checkUserID(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	err = a.service.LogoutUser(
+		ctx,
+		userID,
+		req.GetUserIdentify(),
 	)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidUserIdentify):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidUserIdentify.Error())
+		case errors.Is(err, domain.ErrInvalidAccessToken):
+			return nil, status.Error(codes.Unauthenticated, domain.ErrInvalidAccessToken.Error())
+		default:
+			log.Printf("SignOut: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			if errors.Is(err, domain.ErrStopListUnavailable) {
+				return nil, status.Error(codes.Unavailable, domain.ErrStopListUnavailable.Error())
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
+	}
+
+	return &auth.SignOutResponse{}, nil
 }
 
 func (a *AuthHandler) AuthRefresh(
-	context.Context,
-	*auth.AuthRefreshRequest,
+	ctx context.Context,
+	req *auth.AuthRefreshRequest,
 ) (*auth.AuthRefreshResponse, error) {
-	return nil, status.Error(
-		codes.Unimplemented,
-		"Mock refresh is not implemented",
+	result, err := a.service.NewTokenUser(
+		ctx,
+		req.GetRefreshToken(),
+		req.GetUserIdentifyString(),
 	)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidUserIdentify):
+			return nil, status.Error(codes.InvalidArgument, domain.ErrInvalidUserIdentify.Error())
+		case errors.Is(err, domain.ErrStolenRefreshToken):
+			log.Print("AuthRefresh: refresh token reuse, user refresh tokens revoked")
+			return nil, status.Error(codes.PermissionDenied, "session revoked")
+		case errors.Is(err, domain.ErrInvalidRefreshToken), errors.Is(err, domain.ErrTokenExpired):
+			return nil, status.Error(codes.Unauthenticated, domain.ErrInvalidRefreshToken.Error())
+		default:
+			log.Printf("AuthRefresh: %v", err)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, status.FromContextError(ctxErr).Err()
+			}
+			return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
+		}
+	}
+
+	return &auth.AuthRefreshResponse{
+		AccessToken:  result.AccessToken,
+		RefreshToken: result.RefreshToken,
+	}, nil
 }
 
 func (a *AuthHandler) DeleteUser(

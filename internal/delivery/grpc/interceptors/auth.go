@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"my-post/internal/domain"
+	redisrepo "my-post/internal/repository/redis"
+	"my-post/internal/service"
 	"my-post/pkg/auth"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -25,33 +27,57 @@ type activeUserRepository interface {
 	IsUserActive(ctx context.Context, userID int64) (bool, error)
 }
 
+type accessTokenService interface {
+	CheckAccessToken(ctx context.Context, accessToken domain.AuthAccessToken) error
+}
+
 type AuthTokenFields struct {
-	UserID int64 `json:"user_id"`
+	UserID         int64 `json:"user_id"`
+	RefreshTokenID int64 `json:"rid"`
 	jwt.RegisteredClaims
 }
 
 type UnaryTokenInterceptor struct {
-	rdb            *redis.Client
-	tokenExtractor jwtExtractor
-	secret         []byte
-	users          activeUserRepository
+	secret  []byte
+	service accessTokenService
 }
 
+// Deprecated: use NewUnaryTokenInterceptorWithService to inject the access token service.
 func NewUnaryTokenInterceptor(
 	db *redis.Client,
 	secret string,
-	extractor jwtExtractor,
+	_ jwtExtractor,
 	users activeUserRepository,
+) (*UnaryTokenInterceptor, error) {
+	isSessionActive := func(ctx context.Context, userID, _ int64) (bool, error) {
+		if users == nil {
+			return false, nil
+		}
+		return users.IsUserActive(ctx, userID)
+	}
+
+	if repo, ok := users.(interface {
+		IsSessionActive(ctx context.Context, userID, refreshTokenID int64) (bool, error)
+	}); ok {
+		isSessionActive = repo.IsSessionActive
+	}
+
+	redisRepository := redisrepo.NewAuthRepository(db)
+	tokenService := service.NewAccessTokenService(isSessionActive, redisRepository)
+	return NewUnaryTokenInterceptorWithService(secret, tokenService)
+}
+
+func NewUnaryTokenInterceptorWithService(
+	secret string,
+	s accessTokenService,
 ) (*UnaryTokenInterceptor, error) {
 	if strings.TrimSpace(secret) == "" {
 		return nil, domain.ErrJWTSecretRequired
 	}
 
 	return &UnaryTokenInterceptor{
-		rdb:            db,
-		tokenExtractor: extractor,
-		secret:         []byte(secret),
-		users:          users,
+		secret:  []byte(secret),
+		service: s,
 	}, nil
 }
 
@@ -82,6 +108,7 @@ func (u *UnaryTokenInterceptor) UnaryServerInterceptor(
 		},
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
 		jwt.WithExpirationRequired(),
+		jwt.WithStrictDecoding(),
 	)
 	if err != nil {
 		return nil, status.Error(
@@ -98,45 +125,31 @@ func (u *UnaryTokenInterceptor) UnaryServerInterceptor(
 		)
 	}
 
-	_, err = u.rdb.Get(ctx, "stoplist:token:"+token).Result()
-	switch {
-	case err == nil:
-		return nil, status.Error(
-			codes.Unauthenticated,
-			"Token in stop-list",
-		)
-	case !errors.Is(err, redis.Nil):
-		log.Printf("token stoplist: %v", err)
-		return nil, status.Error(
-			codes.Unavailable,
-			"Token stop-list unavailable",
-		)
+	accessToken := domain.AuthAccessToken{
+		TokenValue:     token,
+		UserID:         claims.UserID,
+		RefreshTokenID: claims.RefreshTokenID,
+		ExpiresAt:      claims.ExpiresAt.Time,
 	}
-
-	active, err := u.users.IsUserActive(ctx, claims.UserID)
-	if err != nil {
-		log.Printf("check active user: %v", err)
+	if err := u.service.CheckAccessToken(ctx, accessToken); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, status.FromContextError(ctxErr).Err()
 		}
-
-		return nil, status.Error(
-			codes.Internal,
-			domain.ErrInternal.Error(),
-		)
+		if errors.Is(err, domain.ErrInvalidAccessToken) {
+			return nil, status.Error(codes.Unauthenticated, domain.ErrInvalidAccessToken.Error())
+		}
+		log.Printf("check access token: %v", err)
+		if errors.Is(err, domain.ErrStopListUnavailable) {
+			return nil, status.Error(codes.Unavailable, domain.ErrStopListUnavailable.Error())
+		}
+		return nil, status.Error(codes.Internal, domain.ErrInternal.Error())
 	}
 
-	if !active {
-		return nil, status.Error(
-			codes.Unauthenticated,
-			domain.ErrInvalidAccessToken.Error(),
-		)
+	ctx = context.WithValue(ctx, domain.UserIDKey, claims.UserID)
+	if info.FullMethod == auth.AuthService_SignOut_FullMethodName {
+		ctx = context.WithValue(ctx, domain.AccessTokenKey, accessToken)
 	}
-
-	return handler(
-		context.WithValue(ctx, domain.UserIDKey, claims.UserID),
-		req,
-	)
+	return handler(ctx, req)
 }
 
 func extractAuthToken(ctx context.Context) (string, error) {

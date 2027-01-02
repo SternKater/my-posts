@@ -32,16 +32,23 @@ func NewTokenManager(secret []byte, accessTokenTTL time.Duration) *TokenManager 
 }
 
 func (t *TokenManager) JWTByUserID(id int64) (string, error) {
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256,
-		jwt.MapClaims{"user_id": id,
-			"exp": time.Now().Add(t.accessTokenTTL).Unix()},
-	)
+	return t.JWTByUserIDAndRefreshTokenID(id, 0)
+}
+
+// Store only the refresh token ID in the JWT.
+func (t *TokenManager) JWTByUserIDAndRefreshTokenID(userID, refreshTokenID int64) (string, error) {
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"user_id": userID,
+		"rid":     refreshTokenID,
+		"jti":     rand.Text(),
+		"exp":     time.Now().Add(t.accessTokenTTL).Unix(),
+	})
 	jwtToken, err := token.SignedString(t.jwtSecret)
 	if err != nil {
 		return "", fmt.Errorf("sign access token: %w: %v", domain.ErrInternal, err)
 	}
 
-	return jwtToken, err
+	return jwtToken, nil
 }
 
 func (t *TokenManager) ExtractAuthToken(ctx context.Context) (string, error) {
